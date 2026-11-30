@@ -7,7 +7,7 @@ Resolve explicit audit scope in two steps: select candidate paths, then apply th
 Classify a path as **tracked** if Git tracks it or it’s a directory containing tracked files. Otherwise, classify it as **ignored** if Git ignores it, or **untracked** if it doesn’t.
 
 - **Named paths:** Select each named path. For a directory, also select descendants with the same classification.
-- **Path categories:** Select tracked and untracked repository paths in an expressly requested group within the requested scope. A language or configuration category also selects ignored paths that applicable `AGENTS.md` scope rules include. Other ignored matches require an expressly requested category of ignored paths, such as dependency installation directories or generated output. Audit modes and issue categories don’t select path categories.
+- **Path categories:** Select tracked and untracked repository paths in an expressly requested group within the requested scope. Ignored matches require an expressly requested category of ignored paths, such as dependency installation directories or generated output. Audit modes and issue categories don’t select path categories.
 
 A request for untracked content alone doesn’t select ignored paths.
 

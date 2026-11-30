@@ -6,6 +6,7 @@ import config from './index.ts';
 
 test('is a valid Oxlint config', () => {
 	expectTypeOf(config).toEqualTypeOf<OxlintConfig>();
+
 	expect(defineConfig(config)).toBeTypeOf('object');
 
 	expect(config).toMatchSnapshot();

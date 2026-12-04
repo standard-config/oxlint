@@ -1,6 +1,6 @@
 # Oxlint Rule Inventory
 
-Use the bundled read-only [`scripts/inventory.ts`](../scripts/inventory.ts) as the authoritative detector for Oxlint core rule coverage and base/override parity. The script discovers and compares deterministically. This skill interprets verified findings under repository policy and routes explicitly authorized repairs.
+Use the bundled read-only [`scripts/inventory.ts`](../scripts/inventory.ts) to check Oxlint core rule coverage, base/override parity, and borrowed rule settings. Interpret verified findings under repository policy and follow the repair workflow when explicitly authorized.
 
 ## Prepare Checkout
 
@@ -38,17 +38,21 @@ For standalone audits and inspections, exclude ignored and untracked paths by de
     - Exit code `1` with a complete report means the inventory completed with findings. Report them in an audit, or continue into repair in the explicit repair workflow.
     - Exit code `2`, with a `Rule inventory failed:` diagnostic on standard error, means the invocation failed, the Oxlint output format was incompatible, or parsing failed. In an audit, inspect and report the failure without modifying repository files. An explicitly authorized repair follows [Repair Verified Findings](repair-workflow.md#repair-verified-findings) before changing configs.
 
-The installed Oxlint rule registry is authoritative. The detector reads it using a [bundled empty config](../scripts/inventory.oxlintrc.json), without loading project configs or requiring package build outputs.
+The inventory matches configured built-in rule names exactly against the installed Oxlint registry, using hyphens for underscores in the registry’s plugin column. The detector reads the registry using a [bundled empty config](../scripts/inventory.oxlintrc.json), without loading project configs or requiring package build outputs.
 
 The raw registry’s `Enabled?` column reflects the bundled empty config, not package policy. The detector ignores that column and reads configured rules directly from package source files.
+
+The inventory describes declarative source. It reads object and tuple literals, local constant initializers, spreads, and conditional expressions without executing the config. For an unresolved condition in a spread or setting, it considers both branches. Diagnostics name the affected file when the detector cannot read a config object, property, or `plugins` array. They also name the file when the severity of a borrowed Stylistic rule is unclear. Values assembled through mutation or other executable logic require separate inspection.
 
 Release notes provide context only. Request them only on the initial run through `--release-notes`, which makes the detector query the unauthenticated GitHub API at `api.github.com`. A release fetch warning doesn’t invalidate an otherwise complete offline audit.
 
 ## Interpret Findings
 
-- `Stable-rule inventory` reports supported non-`nursery` rules absent from an owning package’s base config. Nursery rules are excluded completely and aren’t inventory defects.
+- `Stable-rule inventory` reports supported non-`nursery` rules absent from an owning package’s base config.
 - `Base/override parity` reports owned core rules used by an override but absent from that package’s base config.
-- `Unsupported configured core rules` reports configured rules whose source still exists in the installed registry but whose rule name doesn’t. This commonly indicates a rename or removal.
+- `Disabled borrowed rules` reports explicit disabled severities (`off`, `allow`, or `0`, including the first element in a rule options array) on individual built-in rules selected by `@standard-config/oxlint-stylistic`. See [**Rule coverage**](../../../../AGENTS.md#rule-configuration).
+- `Unexpected borrowed rules` reports built-in rules configured by a package that does not own their plugin, except where [**Rule coverage** or **React override**](../../../../AGENTS.md#rule-configuration) permits their use.
+- `Noncanonical or unsupported core rules` reports bare names, built-in aliases, and rules absent from their specified built-in plugin. Each finding preserves the name from the config. See [**Rule names**](../../../../AGENTS.md#rule-configuration).
 - `Unrecognized owned core plugins` can indicate an Oxlint source rename, a missing identifier normalization, or a removed plugin.
 - Owned core plugin inference follows [cross-package rule ownership](../../../../.agents/PROJECT.md#cross-package-rule-ownership).
 - JavaScript plugin rules are excluded from stable completeness and core parity.

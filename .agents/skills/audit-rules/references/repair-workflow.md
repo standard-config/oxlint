@@ -21,8 +21,9 @@ Before repairing a finding, check `.agents/PROJECT.md` for project rationale tha
     - If a source identifier changed, update normalization only after confirming the installed registry’s identifier and the config identifier Oxlint accepts.
 2. For a missing stable rule, inspect its installed category, release notes, rule semantics, and neighboring policy. Explicitly enable it with appropriate options or disable it. Don’t default mechanically to either choice.
 3. For parity findings, add the rule to the base config with the intended normal file behavior, then keep the override’s specialized behavior.
-4. For unsupported rules, verify whether Oxlint renamed or removed each rule, then update every affected base config and override. Don’t infer a replacement from release note wording alone.
-5. When a newly configured core rule changes a package’s minimum supported Oxlint version, update its peer dependency according to the [**Oxlint compatibility**](../../../../AGENTS.md#rule-configuration) requirement. Update related snapshots and tests with the config change.
+4. For a disabled borrowed rule in `@standard-config/oxlint-stylistic`, establish which files should receive it. Omit an unused rule. For selective enforcement, move the enabled setting into overrides that match those files, then remove the disabling entry. Resolve any intended coverage change before editing. For an unexpected borrowed rule, determine its placement under [**Rule coverage** and **React override**](../../../../AGENTS.md#rule-configuration).
+5. For a bare or aliased rule, use its fully qualified registry name and reconcile any existing setting for that name. For unsupported rules, verify whether Oxlint renamed or removed each rule, then update every affected base config and override. Don’t infer a replacement from release note wording alone.
+6. When a newly configured core rule changes a package’s minimum supported Oxlint version, update its peer dependency according to the [**Oxlint compatibility**](../../../../AGENTS.md#rule-configuration) requirement. Update related snapshots and tests with the config change.
 
 Keep repairs limited to verified inventory findings.
 

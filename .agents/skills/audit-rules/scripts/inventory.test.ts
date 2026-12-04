@@ -63,7 +63,8 @@ const DISCOVERY_REGISTRY: RuleRegistry = {
 const writePackageFixture = (
 	repositoryRoot: string,
 	packageDirectory: string,
-	overrideDirectories: string[]
+	overrideDirectories: string[],
+	packageName = `@test/${packageDirectory}`
 ): void => {
 	const packagePath = join(repositoryRoot, 'packages', packageDirectory);
 	const baseConfigPath = join(packagePath, 'src', 'config-base');
@@ -71,7 +72,7 @@ const writePackageFixture = (
 	mkdirSync(baseConfigPath, { recursive: true });
 	writeFileSync(
 		join(packagePath, 'package.json'),
-		`${JSON.stringify({ name: `@test/${packageDirectory}` })}\n`
+		`${JSON.stringify({ name: packageName })}\n`
 	);
 	writeFileSync(
 		join(baseConfigPath, 'index.ts'),
@@ -300,7 +301,7 @@ void describe('inventory', { concurrency: true }, () => {
 		}
 	});
 
-	void test('infers ownership from direct plugin entries only', () => {
+	void test('reads direct plugin entries alongside a conditional spread', () => {
 		const config = parseConfigSource(`
 		const config = {
 			plugins: [
@@ -317,9 +318,208 @@ void describe('inventory', { concurrency: true }, () => {
 	`);
 
 		assert.deepEqual(config, {
-			ownedPlugins: ['react'],
+			directPlugins: ['react'],
+			disabledRules: ['typescript/no-restricted-types'],
 			rules: ['react/button-has-type', 'typescript/no-restricted-types'],
+			unresolvedSeverities: [],
 		});
+	});
+
+	void test('recognizes disabled severities in rule settings and ignores rule options', () => {
+		const { disabledRules } = parseConfigSource(`
+			const disabled = 0 as const;
+			const config = {
+				rules: {
+					'eslint/a': 'allow',
+					'eslint/b': [disabled, { option: true }],
+					'eslint/c': enabled ? 'warn' : ['off'],
+					'eslint/d': ['error', { option: 'off' }],
+					'eslint/e': ['warn', 0],
+					'eslint/f': 2,
+				},
+			};
+		`);
+
+		assert.deepEqual(disabledRules, ['eslint/a', 'eslint/b', 'eslint/c']);
+	});
+
+	void test('reads the final severity across local spreads and shorthand properties', () => {
+		const config = parseConfigSource(`
+			const empty = [] as const;
+			const off = ['off'] as const;
+			const plugins = ['eslint'];
+			const defaults = { 'eslint/a': 'off', 'eslint/b': 'off', 'eslint/c': 'warn' };
+			const rules = {
+				...defaults,
+				'eslint/a': 'warn',
+				...(selected ? { 'eslint/b': 'warn', 'eslint/c': 'off' } : {}),
+				'eslint/d': [...off],
+				'eslint/e': [...empty, 0],
+				'eslint/f': [...(selected ? ['error'] : empty), 'off'],
+			};
+			const config = { plugins, rules };
+		`);
+
+		assert.deepEqual(config.directPlugins, ['eslint']);
+		assert.deepEqual(config.disabledRules, [
+			'eslint/b',
+			'eslint/c',
+			'eslint/d',
+			'eslint/e',
+			'eslint/f',
+		]);
+	});
+
+	void test('reads the last plugins and rules properties across config spreads', () => {
+		const config = parseConfigSource(`
+			const base = { plugins: ['eslint'], rules: { 'eslint/a': 'off' } };
+			const override = { plugins: ['typescript'], rules: { 'typescript/b': 'warn' } };
+			const config = { ...base, ...override };
+		`);
+		assert.deepEqual(config, {
+			directPlugins: ['typescript'],
+			disabledRules: [],
+			rules: ['typescript/b'],
+			unresolvedSeverities: [],
+		});
+	});
+
+	void test('recognizes signed zero and evaluates literal boolean conditions', () => {
+		const config = parseConfigSource(`
+			const selected = true;
+			const config = { rules: {
+				'eslint/a': -0,
+				'eslint/b': [+0],
+				'eslint/c': selected ? 'warn' : 'off',
+				'eslint/d': [...(false ? ['off'] : []), 'error'],
+				...(selected ? {} : { 'eslint/e': 'off' }),
+			} };
+		`);
+		assert.deepEqual(config.rules, [
+			'eslint/a',
+			'eslint/b',
+			'eslint/c',
+			'eslint/d',
+		]);
+		assert.deepEqual(config.disabledRules, ['eslint/a', 'eslint/b']);
+	});
+
+	void test('allows empty spread operands in conditional rule maps', () => {
+		const config = parseConfigSource(`
+			const config = { rules: {
+				...(selected ? { 'eslint/a': 'off' } : undefined),
+				...(selected ? null : { 'eslint/b': 'off' }),
+			} };
+		`);
+		assert.deepEqual(config.disabledRules, ['eslint/a', 'eslint/b']);
+	});
+
+	void test('reports an unresolved plugins array', () => {
+		assert.throws(
+			() =>
+				parseConfigSource(
+					"let plugins = ['eslint']; const config = { plugins };"
+				),
+			/Cannot read the plugins array/
+		);
+	});
+
+	void test('checks both branches when a condition uses a mutable binding', () => {
+		const config = parseConfigSource(`
+			let selected = true;
+			selected = false;
+			const config = { rules: { 'eslint/no-debugger': selected ? 'warn' : 'off' } };
+		`);
+		assert.deepEqual(config.disabledRules, ['eslint/no-debugger']);
+	});
+
+	void test('reports rule maps and computed names that cannot be read statically', () => {
+		assert.throws(
+			() =>
+				parseConfigSource(
+					"const config = { rules: { [selected ? 'eslint/a' : 'eslint/b']: 'off' } };"
+				),
+			/Cannot determine property name/
+		);
+		assert.throws(
+			() =>
+				parseConfigSource(
+					'const config = { rules: { ...getRules() } };'
+				),
+			/Cannot read `getRules\(\)` as a local object literal/
+		);
+	});
+
+	void test('reports bare and aliased IDs without crediting them toward coverage', () => {
+		const root = mkdtempSync(join(tmpdir(), 'audit-canonical-rules-'));
+		const base = 'packages/example/src/config-base/index.ts';
+		const override = 'packages/example/src/config-tests/index.ts';
+		const registry: RuleRegistry = {
+			categoryCounts: { Style: 4 },
+			rules: [
+				{ category: 'Style', name: 'no-shadow', source: 'eslint' },
+				{ category: 'Style', name: 'padding', source: 'jest' },
+				{ category: 'Style', name: 'array-type', source: 'typescript' },
+				{ category: 'Style', name: 'padding', source: 'vitest' },
+			],
+			totalRuleCount: 4,
+		};
+
+		try {
+			writePackageFixture(root, 'example', ['config-tests']);
+			writeFileSync(
+				join(root, base),
+				`const config = {
+				plugins: ['eslint', 'typescript'],
+				rules: {
+					'@typescript-eslint/array-type': 'warn',
+					'no-shadow': 'off',
+					'padding': 'warn',
+					'typescript/no-shadow': 'error',
+					'stylistic/no-shadow': 'error',
+				},
+			};`
+			);
+			writeFileSync(
+				join(root, override),
+				`const config = {
+				rules: {
+					'eslint/no-shadow': 'error',
+					...(selected ? { 'eslint-plugin-typescript/array-type': 'off' } : {}),
+					'typescript/array-type': 'warn',
+				},
+			};`
+			);
+			const report = buildInventory({
+				registry,
+				repositoryRoot: root,
+				version: '1.0.0',
+			});
+			const [entry] = report.packages;
+			assert.ok(entry);
+			assert.equal(report.hasErrors, true);
+			assert.equal(entry.configuredStableRuleCount, 0);
+			assert.deepEqual(entry.missingStableRules, [
+				'eslint/no-shadow',
+				'typescript/array-type',
+			]);
+			assert.deepEqual(entry.missingBaseRulesForOverrides, [
+				{ configPath: override, rule: 'eslint/no-shadow' },
+				{ configPath: override, rule: 'typescript/array-type' },
+			]);
+			assert.deepEqual(entry.unsupportedConfiguredRules, [
+				{ configPath: base, rule: '@typescript-eslint/array-type' },
+				{ configPath: base, rule: 'no-shadow' },
+				{ configPath: base, rule: 'padding' },
+				{ configPath: base, rule: 'typescript/no-shadow' },
+				{
+					configPath: override,
+					rule: 'eslint-plugin-typescript/array-type',
+				},
+			]);
+		} finally {
+			rmSync(root, { force: true, recursive: true });
+		}
 	});
 
 	void test('derives the exact GitHub release URL', () => {
@@ -327,6 +527,177 @@ void describe('inventory', { concurrency: true }, () => {
 			getDefaultReleaseUrl('1.77.0'),
 			'https://github.com/oxc-project/oxc/releases/tag/oxlint_v1.77.0'
 		);
+	});
+
+	void test('reports disabled borrowed rules in stylistic base and file overrides', () => {
+		const root = mkdtempSync(join(tmpdir(), 'audit-stylistic-rules-'));
+		const base = 'packages/example/src/config-base/index.ts';
+		const override = 'packages/example/src/config-tests/index.ts';
+
+		try {
+			writePackageFixture(
+				root,
+				'example',
+				['config-tests'],
+				'@standard-config/oxlint-stylistic'
+			);
+			writePackageFixture(root, 'oxlint-stylistic', []);
+			writeFileSync(
+				join(root, base),
+				`const config = {
+				plugins: ['eslint'],
+				rules: { 'eslint/no-broken': 'allow', 'stylistic/custom': 'off' },
+			};`
+			);
+			writeFileSync(
+				join(root, override),
+				`const config = {
+				rules: { 'eslint/no-broken': [0] },
+			};`
+			);
+
+			const options = {
+				repositoryRoot: root,
+				registry: DISCOVERY_REGISTRY,
+				version: '1.0.0',
+			};
+			const report = buildInventory(options);
+
+			assert.equal(report.hasErrors, true);
+			assert.deepEqual(report.packages[0]?.ownedPlugins, []);
+			assert.deepEqual(report.packages[1]?.ownedPlugins, ['eslint']);
+			assert.deepEqual(report.packages[0]?.disabledBorrowedRules, [
+				{ configPath: base, rule: 'eslint/no-broken' },
+				{ configPath: override, rule: 'eslint/no-broken' },
+			]);
+
+			writeFileSync(
+				join(root, base),
+				`const config = {
+				plugins: ['eslint'],
+				rules: { 'stylistic/custom': 'off', '@typescript-eslint/custom/plugin-rule': 'off' },
+			};`
+			);
+			writeFileSync(
+				join(root, override),
+				`const config = {
+				rules: { 'eslint/no-broken': ['warn', { option: 'off' }] },
+			};`
+			);
+
+			assert.equal(buildInventory(options).hasErrors, false);
+
+			writeFileSync(
+				join(root, override),
+				"let severity = 'off'; const config = { rules: { 'eslint/no-broken': severity } };"
+			);
+			assert.throws(
+				() => buildInventory(options),
+				/Cannot determine the severity of borrowed rule `eslint\/no-broken`/
+			);
+
+			writeFileSync(
+				join(root, override),
+				'const config = { plugins: getPlugins() };'
+			);
+			assert.throws(
+				() => buildInventory(options),
+				(error: Error) =>
+					error.message.includes(override) &&
+					error.message.includes('Cannot read the plugins array')
+			);
+		} finally {
+			rmSync(root, { force: true, recursive: true });
+		}
+	});
+
+	void test('limits React’s borrowed rule exception to its JSX and test-file overrides', () => {
+		const root = mkdtempSync(join(tmpdir(), 'audit-react-rules-'));
+		const restricted = 'typescript/no-restricted-types';
+		const base = 'packages/react/src/config-base/index.ts';
+		const jsx = 'packages/react/src/config-jsx-files/index.ts';
+		const tests = 'packages/react/src/config-test-files/index.ts';
+		const other = 'packages/react/src/config-other/index.ts';
+		const options = {
+			repositoryRoot: root,
+			registry: {
+				categoryCounts: { Correctness: 2 },
+				rules: [
+					...DISCOVERY_REGISTRY.rules,
+					{
+						category: 'Correctness',
+						name: 'no-restricted-types',
+						source: 'typescript',
+					},
+				],
+				totalRuleCount: 2,
+			},
+			version: '1.0.0',
+		};
+
+		try {
+			writePackageFixture(
+				root,
+				'react',
+				['config-jsx-files', 'config-other', 'config-test-files'],
+				'@standard-config/oxlint-react'
+			);
+			writeFileSync(
+				join(root, base),
+				"const config = { plugins: [...['typescript']] };"
+			);
+			writeFileSync(
+				join(root, jsx),
+				`const config = { rules: { ...(hasCore() ? { '${restricted}': ['error', {}] } : {}) } };`
+			);
+			writeFileSync(
+				join(root, tests),
+				`const config = { rules: { '${restricted}': 'off' } };`
+			);
+			writeFileSync(join(root, other), 'const config = { rules: {} };');
+			assert.equal(buildInventory(options).hasErrors, false);
+
+			writeFileSync(
+				join(root, base),
+				`const config = { rules: { '${restricted}': 'error' } };`
+			);
+			writeFileSync(
+				join(root, jsx),
+				`const config = { rules: { '${restricted}': 'error', '@typescript-eslint/no-restricted-types': 'off', 'eslint/no-broken': 'warn' } };`
+			);
+			writeFileSync(
+				join(root, other),
+				`const config = { rules: { '${restricted}': 'warn' } };`
+			);
+			const report = buildInventory(options);
+
+			assert.equal(report.hasErrors, true);
+			assert.deepEqual(report.packages[0]?.unsupportedConfiguredRules, [
+				{
+					configPath: jsx,
+					rule: '@typescript-eslint/no-restricted-types',
+				},
+			]);
+			assert.deepEqual(report.packages[0]?.unexpectedBorrowedRules, [
+				{ configPath: base, rule: restricted },
+				{ configPath: jsx, rule: 'eslint/no-broken' },
+				{ configPath: other, rule: restricted },
+			]);
+
+			writeFileSync(
+				join(root, 'packages/react/package.json'),
+				JSON.stringify({ name: '@test/other' })
+			);
+			const [foreign] = buildInventory(options).packages;
+			assert.ok(
+				foreign?.unexpectedBorrowedRules.some(
+					({ configPath, rule }) =>
+						configPath === tests && rule === restricted
+				)
+			);
+		} finally {
+			rmSync(root, { force: true, recursive: true });
+		}
 	});
 
 	void test('fetches release Markdown from the GitHub API without decoding HTML entities', async () => {

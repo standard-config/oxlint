@@ -21,5 +21,8 @@
 
 ## Rule Configuration
 
-- **Plugin declarations:** Represent each package’s owned core plugins as direct string entries in its base config’s `plugins` array. Reserve spread entries for supplemental plugin declarations. See the [cross-package ownership rationale](.agents/PROJECT.md#cross-package-rule-ownership).
+- **Rule names:** Use the fully qualified `plugin/rule` name of each built-in rule from the installed Oxlint registry, with the plugin’s config spelling (for example, `eslint/no-shadow` and `jsx-a11y/alt-text`).
+- **Rule coverage:** Define every stable rule from each owned core plugin in the owning package’s base config, including disabled rules. Only `@standard-config/oxlint-stylistic` may select individual rules from another core plugin for its own ruleset. Configure each selected rule at warning or error severity.
+- **React override:** `@standard-config/oxlint-react` may override core’s `typescript/no-restricted-types` in its JSX and test-file configs. See the [cross-package ownership rationale](.agents/PROJECT.md#cross-package-rule-ownership).
+- **Plugin declarations:** All core plugins in `@standard-config/oxlint-stylistic` are supplemental. In other packages, direct string entries in the base config’s `plugins` array declare owned core plugins and spreads declare supplemental plugins. See the [cross-package ownership rationale](.agents/PROJECT.md#cross-package-rule-ownership).
 - **Oxlint compatibility:** Maintain each package’s `oxlint` peer dependency range at the earliest Oxlint version containing every core rule the package defines, including enabled and disabled rules. For a package that defines no core rules, maintain the compatibility baseline at `^1.53.0`. See the [version support rationale](.agents/PROJECT.md#oxlint-version-support).

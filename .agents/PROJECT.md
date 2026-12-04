@@ -6,9 +6,9 @@ This document records constraints, durable facts, maintenance decisions, and rat
 
 ### Cross-Package Rule Ownership
 
-Core plugins and rules that a supplemental config conditionally includes only when the core config is available remain owned by the core config. The supplemental config may declare a plugin solely to make a cross-package override valid while remaining independently usable.
+Declaring a supplemental plugin makes individual rules available without transferring responsibility for its inventory. The audit derives ownership from the [**Plugin declarations**](../AGENTS.md#rule-configuration) convention.
 
-These conditional supplemental declarations don’t represent ownership of the plugin’s complete rule set when auditing rule completeness or base and override parity. The inventory derives ownership from the [**Plugin declarations**](../AGENTS.md#rule-configuration) convention, so it can distinguish owned plugins from supplemental declarations.
+When core is available, the [**React override**](../AGENTS.md#rule-configuration) permits the `null` type in JSX while retaining core’s other type restrictions. The test-file override then restores core’s disabled setting for tests that also match the JSX glob.
 
 ### Utilities Dependency Direction
 

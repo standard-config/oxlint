@@ -1,7 +1,7 @@
 ---
 name: audit-rules
 description: |-
-    Audit Oxlint core rule inventory and base/override parity, or repair verified findings on explicit request.
+    Audit Oxlint core rule coverage, base/override parity, and borrowed rule settings, or repair verified findings on explicit request.
 
 disable-model-invocation: true
 metadata:

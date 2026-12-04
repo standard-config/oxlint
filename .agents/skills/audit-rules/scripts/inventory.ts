@@ -5,9 +5,8 @@ import { createRequire } from 'node:module';
 import { dirname, join, relative, resolve } from 'node:path';
 import process from 'node:process';
 
-const SCRIPT_DIRECTORY = import.meta.dirname;
-const RULE_NAME_SEPARATOR = '/';
 const RELEASE_TIMEOUT_MS = 15_000;
+const SCRIPT_DIRECTORY = import.meta.dirname;
 
 // The options the parser accepts other than `--help`, which the help must
 // document exactly
@@ -71,8 +70,10 @@ type CliOptions = {
 };
 
 type ConfigSource = {
-	ownedPlugins: string[];
+	directPlugins: string[];
+	disabledRules: string[];
 	rules: string[];
+	unresolvedSeverities: string[];
 };
 
 type InventoryOptions = {
@@ -89,22 +90,23 @@ type PackageFiles = {
 	packagePath: string;
 };
 
+type RuleLocation = {
+	configPath: string;
+	rule: string;
+};
+
 type PackageInventory = {
 	configuredStableRuleCount: number;
-	missingBaseRulesForOverrides: Array<{
-		configPath: string;
-		rule: string;
-	}>;
+	disabledBorrowedRules: RuleLocation[];
+	missingBaseRulesForOverrides: RuleLocation[];
 	missingStableRules: string[];
 	ownedPlugins: string[];
 	packageName: string;
 	packagePath: string;
 	stableRuleCount: number;
+	unexpectedBorrowedRules: RuleLocation[];
 	unrecognizedOwnedPlugins: string[];
-	unsupportedConfiguredRules: Array<{
-		configPath: string;
-		rule: string;
-	}>;
+	unsupportedConfiguredRules: RuleLocation[];
 };
 
 type ReleaseNotes = {
@@ -163,35 +165,67 @@ const getRepositoryRelativePath = (
 	path: string
 ): string => normalizeRepositoryRelativePath(relative(repositoryRoot, path));
 
-/**
- * Replace underscores with hyphens so plugin names match across sources.
- */
-const normalizePluginName = (plugin: string): string =>
-	plugin.replaceAll('_', '-');
+/** Alternative built-in plugin declarations accepted by Oxlint. */
+const PLUGIN_ALIASES = new Map([
+	['@typescript-eslint', 'typescript'],
+	['deepscan', 'oxc'],
+	['import-x', 'import'],
+	['jsx-a11y-x', 'jsx-a11y'],
+	['jsx_a11y', 'jsx-a11y'],
+	['jsx_a11y-x', 'jsx-a11y'],
+	['react-hooks', 'react'],
+	['react_hooks', 'react'],
+	['react_perf', 'react-perf'],
+	['typescript-eslint', 'typescript'],
+	['typescript_eslint', 'typescript'],
+]);
 
-/**
- * Normalize the plugin prefix of a qualified rule name.
- */
-const normalizeRuleName = (rule: string): string => {
-	const separatorIndex = rule.indexOf(RULE_NAME_SEPARATOR);
+/** Normalize npm package spellings and built-in plugin declarations. */
+const normalizePluginName = (plugin: string): string => {
+	const name = plugin
+		.replace(/^(@[^/]+)\/(?:eslint|oxlint)-plugin$/, '$1')
+		.replace(/^(@[^/]+\/)?(?:eslint|oxlint)-plugin-/, '$1');
+	return PLUGIN_ALIASES.get(name) ?? name;
+};
 
-	if (separatorIndex === -1) {
-		return rule;
+/** Return the declared plugin prefix, including scoped package names. */
+const getRuleSource = (rule: string): string => {
+	const separator = rule.startsWith('@')
+		? rule.lastIndexOf('/')
+		: rule.indexOf('/');
+	return separator === -1 ? '' : rule.slice(0, separator);
+};
+
+/** Recognize alternate built-in prefixes so their original rule IDs are reported. */
+const isCoreRuleSource = (
+	source: string,
+	registrySources: ReadonlySet<string>
+): boolean => {
+	if (!source) {
+		return true;
 	}
 
-	return `${normalizePluginName(rule.slice(0, separatorIndex))}${rule.slice(separatorIndex)}`;
+	const plugin = normalizePluginName(source);
+	return registrySources.has(
+		plugin === '@next' || plugin === '@next/next' ? 'nextjs' : plugin
+	);
 };
 
 /**
- * Return the normalized plugin name from a qualified rule name.
+ * Read a statically known property name.
  */
-const getRuleSource = (rule: string): string =>
-	normalizePluginName(rule.split(RULE_NAME_SEPARATOR, 1)[0] ?? '');
+const getPropertyName = (
+	name: TypeScript.PropertyName,
+	variables: ReadonlyMap<string, TypeScript.Expression>
+): string => {
+	if (ts.isComputedPropertyName(name)) {
+		const key = resolveExpression(name.expression, variables);
 
-/**
- * Read an identifier, string, or numeric literal used as a property name.
- */
-const getPropertyName = (name: TypeScript.PropertyName): string | undefined => {
+		if (ts.isStringLiteralLike(key) || ts.isNumericLiteral(key)) {
+			return key.text;
+		}
+	}
+
 	if (
 		ts.isIdentifier(name) ||
 		ts.isNumericLiteral(name) ||
@@ -200,7 +234,9 @@ const getPropertyName = (name: TypeScript.PropertyName): string | undefined => {
 		return name.text;
 	}
 
-	return undefined;
+	throw new Error(
+		`Cannot determine property name \`${name.getText()}\` in the static inventory.`
+	);
 };
 
 /**
@@ -225,7 +261,7 @@ const unwrapExpression = (
 };
 
 /**
- * Map top-level variable names to their initializers in the config source.
+ * Map local constant bindings to their declared initializers.
  */
 const collectVariables = (
 	sourceFile: TypeScript.SourceFile
@@ -233,7 +269,11 @@ const collectVariables = (
 	const variables = new Map<string, TypeScript.Expression>();
 
 	for (const statement of sourceFile.statements) {
-		if (!ts.isVariableStatement(statement)) {
+		if (
+			!ts.isVariableStatement(statement) ||
+			/* oxlint-disable-next-line eslint/no-bitwise */
+			!(statement.declarationList.flags & ts.NodeFlags.Const)
+		) {
 			continue;
 		}
 
@@ -257,6 +297,25 @@ const resolveExpression = (
 ): TypeScript.Expression => {
 	const unwrappedExpression = unwrapExpression(expression);
 
+	if (ts.isConditionalExpression(unwrappedExpression)) {
+		const condition = resolveExpression(
+			unwrappedExpression.condition,
+			variables,
+			new Set(seenIdentifiers)
+		);
+
+		if (
+			condition.kind === ts.SyntaxKind.TrueKeyword ||
+			condition.kind === ts.SyntaxKind.FalseKeyword
+		) {
+			const branch =
+				condition.kind === ts.SyntaxKind.TrueKeyword
+					? unwrappedExpression.whenTrue
+					: unwrappedExpression.whenFalse;
+			return resolveExpression(branch, variables, seenIdentifiers);
+		}
+	}
+
 	if (!ts.isIdentifier(unwrappedExpression)) {
 		return unwrappedExpression;
 	}
@@ -276,26 +335,7 @@ const resolveExpression = (
 };
 
 /**
- * Find the first assignment to the named property in an object literal.
- */
-const findProperty = (
-	objectLiteral: TypeScript.ObjectLiteralExpression,
-	propertyName: string
-): TypeScript.PropertyAssignment | undefined => {
-	for (const property of objectLiteral.properties) {
-		if (
-			ts.isPropertyAssignment(property) &&
-			getPropertyName(property.name) === propertyName
-		) {
-			return property;
-		}
-	}
-
-	return undefined;
-};
-
-/**
- * Identify owned plugins from string literals listed directly in the array.
+ * Collect plugin names listed directly in the array.
  */
 const collectDirectStringArrayEntries = (
 	expression: TypeScript.Expression,
@@ -304,7 +344,9 @@ const collectDirectStringArrayEntries = (
 	const resolvedExpression = resolveExpression(expression, variables);
 
 	if (!ts.isArrayLiteralExpression(resolvedExpression)) {
-		return [];
+		throw new Error(
+			'Cannot read the plugins array. Use a local array literal.'
+		);
 	}
 
 	const values: string[] = [];
@@ -314,6 +356,10 @@ const collectDirectStringArrayEntries = (
 
 		if (ts.isStringLiteralLike(resolvedElement)) {
 			values.push(resolvedElement.text);
+		} else if (!ts.isSpreadElement(resolvedElement)) {
+			throw new Error(
+				'Cannot read the plugins array. Use direct string entries or spreads.'
+			);
 		}
 	}
 
@@ -321,83 +367,219 @@ const collectDirectStringArrayEntries = (
 };
 
 /**
- * Collect qualified rule names across spreads and conditional branches.
+ * Find possible scalar severities, following only the first value of each
+ * rule tuple. An empty spread can leave the severity to a later element.
  */
-const collectRuleMapEntries = (
+const getRuleSeverities = (
+	setting: TypeScript.Expression,
+	variables: ReadonlyMap<string, TypeScript.Expression>,
+	ancestors = new Set<TypeScript.Expression>()
+): Array<TypeScript.Expression | undefined> => {
+	const value = resolveExpression(setting, variables);
+
+	if (ancestors.has(value)) {
+		return [];
+	}
+
+	const seen = new Set(ancestors).add(value);
+
+	if (ts.isConditionalExpression(value)) {
+		return [
+			...getRuleSeverities(value.whenTrue, variables, seen),
+			...getRuleSeverities(value.whenFalse, variables, seen),
+		];
+	}
+
+	if (ts.isArrayLiteralExpression(value)) {
+		const candidates: Array<TypeScript.Expression | undefined> = [];
+
+		for (const element of value.elements) {
+			if (!ts.isSpreadElement(element)) {
+				return [
+					...candidates,
+					...getRuleSeverities(element, variables, seen),
+				];
+			}
+
+			const spread = getRuleSeverities(
+				element.expression,
+				variables,
+				seen
+			);
+			candidates.push(
+				...spread.filter((candidate) => candidate !== undefined)
+			);
+
+			if (!spread.includes(undefined)) {
+				return candidates;
+			}
+		}
+
+		candidates.push(undefined);
+		return candidates;
+	}
+
+	return [value];
+};
+
+type RuleSeverity = 'disabled' | 'enabled' | 'unknown';
+
+/** Classify the literal severity, preserving values that require inspection. */
+const classifySeverity = (
+	severity: TypeScript.Expression | undefined
+): RuleSeverity => {
+	if (!severity) {
+		return 'unknown';
+	}
+
+	if (ts.isStringLiteralLike(severity)) {
+		if (severity.text === 'allow' || severity.text === 'off') {
+			return 'disabled';
+		}
+		return ['deny', 'error', 'warn'].includes(severity.text)
+			? 'enabled'
+			: 'unknown';
+	}
+
+	let value = severity;
+	let sign = 1;
+
+	while (
+		ts.isPrefixUnaryExpression(value) &&
+		(value.operator === ts.SyntaxKind.PlusToken ||
+			value.operator === ts.SyntaxKind.MinusToken)
+	) {
+		if (value.operator === ts.SyntaxKind.MinusToken) {
+			sign = -sign;
+		}
+
+		value = unwrapExpression(value.operand);
+	}
+
+	if (!ts.isNumericLiteral(value)) {
+		return 'unknown';
+	}
+
+	const numeric = sign * Number(value.text);
+
+	if (numeric === 0) {
+		return 'disabled';
+	}
+	return numeric === 1 || numeric === 2 ? 'enabled' : 'unknown';
+};
+
+type ObjectProperties = Map<string, Set<TypeScript.Expression>>;
+
+/**
+ * Apply local object spreads and assignments in JavaScript key order. Unknown
+ * conditions preserve both possible values for each property.
+ */
+const collectObjectProperties = (
 	expression: TypeScript.Expression,
 	variables: ReadonlyMap<string, TypeScript.Expression>,
-	rules: Set<string>,
-	seenIdentifiers = new Set<string>()
+	entries: ObjectProperties,
+	ancestors = new Set<TypeScript.Expression>()
 ): void => {
-	const unwrappedExpression = unwrapExpression(expression);
+	const value = resolveExpression(expression, variables);
 
-	if (ts.isIdentifier(unwrappedExpression)) {
-		if (seenIdentifiers.has(unwrappedExpression.text)) {
-			return;
+	if (ancestors.has(value)) {
+		return;
+	}
+
+	const seen = new Set(ancestors).add(value);
+
+	if (ts.isConditionalExpression(value)) {
+		const whenTrue = new Map(entries);
+		collectObjectProperties(value.whenTrue, variables, whenTrue, seen);
+		collectObjectProperties(value.whenFalse, variables, entries, seen);
+
+		for (const [name, values] of whenTrue) {
+			entries.set(name, values.union(entries.get(name) ?? new Set()));
 		}
-
-		const initializer = variables.get(unwrappedExpression.text);
-
-		if (initializer) {
-			seenIdentifiers.add(unwrappedExpression.text);
-			collectRuleMapEntries(
-				initializer,
-				variables,
-				rules,
-				seenIdentifiers
-			);
-		}
-
 		return;
 	}
 
-	if (ts.isConditionalExpression(unwrappedExpression)) {
-		collectRuleMapEntries(
-			unwrappedExpression.whenTrue,
-			variables,
-			rules,
-			new Set(seenIdentifiers)
+	// These literal spread operands have no enumerable properties.
+	if (
+		(ts.isIdentifier(value) && value.text === 'undefined') ||
+		value.kind === ts.SyntaxKind.NullKeyword ||
+		value.kind === ts.SyntaxKind.TrueKeyword ||
+		value.kind === ts.SyntaxKind.FalseKeyword ||
+		ts.isNumericLiteral(value) ||
+		(ts.isStringLiteralLike(value) && value.text === '') ||
+		(ts.isArrayLiteralExpression(value) && value.elements.length === 0)
+	) {
+		return;
+	}
+
+	if (!ts.isObjectLiteralExpression(value)) {
+		throw new Error(
+			`Cannot read \`${value.getText()}\` as a local object literal for the static inventory.`
 		);
-		collectRuleMapEntries(
-			unwrappedExpression.whenFalse,
-			variables,
-			rules,
-			new Set(seenIdentifiers)
-		);
-		return;
 	}
 
-	if (!ts.isObjectLiteralExpression(unwrappedExpression)) {
-		return;
-	}
-
-	for (const property of unwrappedExpression.properties) {
+	for (const property of value.properties) {
 		if (ts.isSpreadAssignment(property)) {
-			collectRuleMapEntries(
+			collectObjectProperties(
 				property.expression,
 				variables,
-				rules,
-				new Set(seenIdentifiers)
+				entries,
+				seen
 			);
 			continue;
 		}
 
-		if (!ts.isPropertyAssignment(property)) {
-			continue;
+		if (
+			!ts.isPropertyAssignment(property) &&
+			!ts.isShorthandPropertyAssignment(property)
+		) {
+			throw new Error(
+				`Cannot read \`${property.name.getText()}\` as a static property assignment.`
+			);
 		}
 
-		const propertyName = getPropertyName(property.name);
+		const name = getPropertyName(property.name, variables);
 
-		if (propertyName?.includes(RULE_NAME_SEPARATOR)) {
-			rules.add(normalizeRuleName(propertyName));
-		}
+		const setting = ts.isPropertyAssignment(property)
+			? property.initializer
+			: property.name;
+		entries.set(name, new Set([setting]));
 	}
 };
 
 /**
- * Parse the statically declared plugin ownership and rule names from a config
- * source file. Direct `plugins` entries declare owned plugins and spreads
- * declare supplemental ones.
+ * Read the possible severity of each rule under its declared name.
+ */
+const getRuleSettings = (
+	expression: TypeScript.Expression,
+	variables: ReadonlyMap<string, TypeScript.Expression>
+): Map<string, RuleSeverity> => {
+	const raw: ObjectProperties = new Map();
+	collectObjectProperties(expression, variables, raw);
+	const settings = new Map<string, RuleSeverity>();
+
+	for (const [name, values] of raw) {
+		const severities = [...values].flatMap((value) =>
+			getRuleSeverities(value, variables).map(classifySeverity)
+		);
+		let severity: RuleSeverity = 'unknown';
+
+		if (severities.includes('disabled')) {
+			severity = 'disabled';
+		} else if (
+			severities.length > 0 &&
+			severities.every((entry) => entry === 'enabled')
+		) {
+			severity = 'enabled';
+		}
+
+		settings.set(name, severity);
+	}
+	return settings;
+};
+
+/**
+ * Read direct plugin entries and rule settings without evaluating the config.
  */
 export const parseConfigSource = (
 	sourceText: string,
@@ -414,39 +596,49 @@ export const parseConfigSource = (
 	const configInitializer = variables.get('config');
 
 	if (!configInitializer) {
-		throw new Error(
-			`Could not find a \`config\` declaration in ${fileName}.`
-		);
+		throw new Error(`Could not find a \`config\` declaration.`);
 	}
 
 	const configExpression = resolveExpression(configInitializer, variables);
 
 	if (!ts.isObjectLiteralExpression(configExpression)) {
-		throw new Error(
-			`The \`config\` declaration in ${fileName} is not an object.`
-		);
+		throw new Error(`The \`config\` declaration is not an object.`);
 	}
 
-	const pluginsProperty = findProperty(configExpression, 'plugins');
-	const ownedPlugins = pluginsProperty
-		? collectDirectStringArrayEntries(
-				pluginsProperty.initializer,
-				variables
-			)
-		: [];
+	const properties: ObjectProperties = new Map();
+	collectObjectProperties(configExpression, variables, properties);
+	const directPlugins = new Set<string>();
 
+	for (const plugins of properties.get('plugins') ?? []) {
+		for (const plugin of collectDirectStringArrayEntries(
+			plugins,
+			variables
+		)) {
+			directPlugins.add(normalizePluginName(plugin));
+		}
+	}
+
+	const disabledRules = new Set<string>();
 	const rules = new Set<string>();
-	const rulesProperty = findProperty(configExpression, 'rules');
+	const unresolvedSeverities = new Set<string>();
 
-	if (rulesProperty) {
-		collectRuleMapEntries(rulesProperty.initializer, variables, rules);
+	for (const ruleMap of properties.get('rules') ?? []) {
+		for (const [name, severity] of getRuleSettings(ruleMap, variables)) {
+			rules.add(name);
+
+			if (severity === 'disabled') {
+				disabledRules.add(name);
+			} else if (severity === 'unknown') {
+				unresolvedSeverities.add(name);
+			}
+		}
 	}
 
 	return {
-		ownedPlugins: [
-			...new Set(ownedPlugins.map(normalizePluginName)),
-		].toSorted(),
+		directPlugins: [...directPlugins].toSorted(),
+		disabledRules: [...disabledRules].toSorted(),
 		rules: [...rules].toSorted(),
+		unresolvedSeverities: [...unresolvedSeverities].toSorted(),
 	};
 };
 
@@ -484,7 +676,7 @@ const parseRegistryTableRow = (
 	return {
 		category,
 		name: cells[0],
-		source: normalizePluginName(cells[1]),
+		source: cells[1].replaceAll('_', '-'),
 	};
 };
 
@@ -733,10 +925,18 @@ export const resolveRuleRegistry = (
 ): RuleRegistry => parseRuleRegistry(execute(['--rules', '--format=default']));
 
 /**
- * Read the owned plugins and rule names declared in a config file.
+ * Include the config path in diagnostics when parsing fails.
  */
-const readConfigSource = (configPath: string): ConfigSource =>
-	parseConfigSource(readFileSync(configPath, 'utf8'), configPath);
+const readConfigSource = (configPath: string): ConfigSource => {
+	const source = readFileSync(configPath, 'utf8');
+
+	try {
+		return parseConfigSource(source, configPath);
+	} catch (error) {
+		const message = error instanceof Error ? error.message : String(error);
+		throw new Error(`${configPath}: ${message}`, { cause: error });
+	}
+};
 
 /**
  * Read the `name` string from a package manifest.
@@ -903,7 +1103,7 @@ const isNurseryRule = (rule: RegistryRule): boolean =>
 	rule.category.toLowerCase() === 'nursery';
 
 /**
- * Report gaps in core rule coverage and owned rules found only in overrides.
+ * Check rule coverage and settings against each package’s plugin ownership.
  */
 export const buildInventory = ({
 	registry,
@@ -925,7 +1125,10 @@ export const buildInventory = ({
 		packagePath,
 	} of discoverPackageFiles(repositoryRoot, trackedPaths)) {
 		const baseConfig = readConfigSource(baseConfigPath);
-		const ownedPluginSet = new Set(baseConfig.ownedPlugins);
+		const packageName = readPackageName(packageJsonPath);
+		const isStylistic = packageName === '@standard-config/oxlint-stylistic';
+		const ownedPlugins = isStylistic ? [] : baseConfig.directPlugins;
+		const ownedPluginSet = new Set(ownedPlugins);
 		const ownedStableRules = stableRules.filter((rule) =>
 			ownedPluginSet.has(rule.source)
 		);
@@ -933,10 +1136,10 @@ export const buildInventory = ({
 			.map((rule) => `${rule.source}/${rule.name}`)
 			.filter((rule) => !baseConfig.rules.includes(rule))
 			.toSorted();
-		const missingBaseRulesForOverrides: PackageInventory['missingBaseRulesForOverrides'] =
-			[];
-		const unsupportedConfiguredRules: PackageInventory['unsupportedConfiguredRules'] =
-			[];
+		const missingBaseRulesForOverrides: RuleLocation[] = [];
+		const unsupportedConfiguredRules: RuleLocation[] = [];
+		const disabledBorrowedRules: RuleLocation[] = [];
+		const unexpectedBorrowedRules: RuleLocation[] = [];
 		const configs = [baseConfigPath, ...overrideConfigPaths];
 
 		for (const configPath of configs) {
@@ -945,20 +1148,51 @@ export const buildInventory = ({
 					? baseConfig
 					: readConfigSource(configPath);
 
+			const relativeConfigPath = getRepositoryRelativePath(
+				repositoryRoot,
+				configPath
+			);
+			const permitsReactTypeOverride =
+				packageName === '@standard-config/oxlint-react' &&
+				(configPath ===
+					join(packagePath, 'src/config-jsx-files/index.ts') ||
+					configPath ===
+						join(packagePath, 'src/config-test-files/index.ts'));
+
 			for (const rule of config.rules) {
 				const source = getRuleSource(rule);
 
-				if (
-					registrySources.has(source) &&
-					!registryRuleKeys.has(rule)
-				) {
-					unsupportedConfiguredRules.push({
-						configPath: getRepositoryRelativePath(
-							repositoryRoot,
-							configPath
-						),
-						rule,
-					});
+				if (!registryRuleKeys.has(rule)) {
+					if (isCoreRuleSource(source, registrySources)) {
+						unsupportedConfiguredRules.push({
+							configPath: relativeConfigPath,
+							rule,
+						});
+					}
+					continue;
+				}
+
+				if (!ownedPluginSet.has(source)) {
+					if (isStylistic) {
+						if (config.disabledRules.includes(rule)) {
+							disabledBorrowedRules.push({
+								configPath: relativeConfigPath,
+								rule,
+							});
+						} else if (config.unresolvedSeverities.includes(rule)) {
+							throw new Error(
+								`Cannot determine the severity of borrowed rule \`${rule}\` in ${relativeConfigPath}.`
+							);
+						}
+					} else if (!(
+						permitsReactTypeOverride &&
+						rule === 'typescript/no-restricted-types'
+					)) {
+						unexpectedBorrowedRules.push({
+							configPath: relativeConfigPath,
+							rule,
+						});
+					}
 				}
 
 				if (
@@ -967,29 +1201,28 @@ export const buildInventory = ({
 					!baseConfig.rules.includes(rule)
 				) {
 					missingBaseRulesForOverrides.push({
-						configPath: getRepositoryRelativePath(
-							repositoryRoot,
-							configPath
-						),
+						configPath: relativeConfigPath,
 						rule,
 					});
 				}
 			}
 		}
 
-		const unrecognizedOwnedPlugins = baseConfig.ownedPlugins.filter(
+		const unrecognizedOwnedPlugins = ownedPlugins.filter(
 			(plugin) => !registrySources.has(plugin)
 		);
 
 		packageInventories.push({
 			configuredStableRuleCount:
 				ownedStableRules.length - missingStableRules.length,
+			disabledBorrowedRules,
 			missingBaseRulesForOverrides,
 			missingStableRules,
-			ownedPlugins: baseConfig.ownedPlugins,
-			packageName: readPackageName(packageJsonPath),
+			ownedPlugins,
+			packageName,
 			packagePath: getRepositoryRelativePath(repositoryRoot, packagePath),
 			stableRuleCount: ownedStableRules.length,
+			unexpectedBorrowedRules,
 			unrecognizedOwnedPlugins,
 			unsupportedConfiguredRules,
 		});
@@ -998,8 +1231,10 @@ export const buildInventory = ({
 	const nurseryRuleCount = registry.rules.filter(isNurseryRule).length;
 	const hasErrors = packageInventories.some(
 		(packageInventory) =>
+			packageInventory.disabledBorrowedRules.length > 0 ||
 			packageInventory.missingBaseRulesForOverrides.length > 0 ||
 			packageInventory.missingStableRules.length > 0 ||
+			packageInventory.unexpectedBorrowedRules.length > 0 ||
 			packageInventory.unrecognizedOwnedPlugins.length > 0 ||
 			packageInventory.unsupportedConfiguredRules.length > 0
 	);
@@ -1085,7 +1320,7 @@ const parseCliOptions = (arguments_: string[]): CliOptions => {
 				[
 					'Usage: NODE_USE_ENV_PROXY=1 node .agents/skills/audit-rules/scripts/inventory.ts [--json] [--release-notes] [--tracked-only]',
 					'',
-					'Audit Oxlint core rule coverage and base/override parity.',
+					'Audit Oxlint core rule coverage, base/override parity, and borrowed rule settings.',
 					'',
 					'  --json           Print machine-readable audit output.',
 					'  --release-notes  Fetch release notes. Failures are non-fatal.',
@@ -1177,7 +1412,21 @@ const formatInventory = (report: InventoryReport): string => {
 			output
 		);
 		formatIssueList(
-			'Unsupported configured core rules',
+			'Disabled borrowed rules',
+			packageInventory.disabledBorrowedRules.map(
+				(issue) => `${issue.rule} (${issue.configPath})`
+			),
+			output
+		);
+		formatIssueList(
+			'Unexpected borrowed rules',
+			packageInventory.unexpectedBorrowedRules.map(
+				(issue) => `${issue.rule} (${issue.configPath})`
+			),
+			output
+		);
+		formatIssueList(
+			'Noncanonical or unsupported core rules',
 			packageInventory.unsupportedConfiguredRules.map(
 				(issue) => `${issue.rule} (${issue.configPath})`
 			),
@@ -1194,7 +1443,7 @@ const formatInventory = (report: InventoryReport): string => {
 };
 
 /**
- * Load Oxlint’s registry, then audit rule coverage and base/override parity.
+ * Load Oxlint’s registry and run the rule inventory.
  */
 const runInventory = (trackedOnly: boolean): InventoryReport => {
 	const repositoryRoot = findRepositoryRoot(SCRIPT_DIRECTORY);

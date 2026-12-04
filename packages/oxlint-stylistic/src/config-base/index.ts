@@ -5,11 +5,19 @@ import resolvePlugin from '@standard-config/utilities/resolve-plugin';
  * Base config entry containing stylistic rules. No overrides included.
  */
 const config: OxlintConfigBaseEntry = {
+	plugins: [
+		/* prettier-ignore */
+		'import',
+		'jest',
+		'unicorn',
+		'vitest',
+	],
 	jsPlugins: [
 		resolvePlugin('perfectionist', 'eslint-plugin-perfectionist'),
 		resolvePlugin('stylistic', '@stylistic/eslint-plugin'),
 	],
 	rules: {
+		'import/newline-after-import': 'error',
 		'perfectionist/sort-array-includes': ['error', { type: 'natural' }],
 		'perfectionist/sort-exports': ['error', { type: 'natural' }],
 		'perfectionist/sort-imports': [
@@ -193,6 +201,7 @@ const config: OxlintConfigBaseEntry = {
 				},
 			},
 		],
+		'unicorn/empty-brace-spaces': 'error',
 	},
 };
 

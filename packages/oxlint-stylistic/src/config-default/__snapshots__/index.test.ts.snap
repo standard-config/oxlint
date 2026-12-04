@@ -64,6 +64,28 @@ exports[`is a valid Oxlint config 1`] = `
     },
     {
       "files": [
+        "**/*.test.{js,jsx,ts,tsx,cjs,cts,mjs,mts}",
+        "**/*.test-d.{ts,cts,mts}",
+      ],
+      "rules": {
+        "jest/padding-around-after-all-blocks": "error",
+        "jest/padding-around-after-each-blocks": "error",
+        "jest/padding-around-before-all-blocks": "error",
+        "jest/padding-around-before-each-blocks": "error",
+        "jest/padding-around-describe-blocks": "error",
+        "jest/padding-around-expect-groups": "error",
+        "jest/padding-around-test-blocks": "error",
+        "vitest/padding-around-after-all-blocks": "error",
+        "vitest/padding-around-after-each-blocks": "error",
+        "vitest/padding-around-before-all-blocks": "error",
+        "vitest/padding-around-before-each-blocks": "error",
+        "vitest/padding-around-describe-blocks": "error",
+        "vitest/padding-around-expect-groups": "error",
+        "vitest/padding-around-test-blocks": "error",
+      },
+    },
+    {
+      "files": [
         "**/*.config.{js,ts,cjs,cts,mjs,mts}",
         "**/*.setup.{js,ts,cjs,cts,mjs,mts}",
       ],
@@ -133,7 +155,14 @@ exports[`is a valid Oxlint config 1`] = `
       },
     },
   ],
+  "plugins": [
+    "import",
+    "jest",
+    "unicorn",
+    "vitest",
+  ],
   "rules": {
+    "import/newline-after-import": "error",
     "perfectionist/sort-array-includes": [
       "error",
       {
@@ -381,6 +410,7 @@ exports[`is a valid Oxlint config 1`] = `
         },
       },
     ],
+    "unicorn/empty-brace-spaces": "error",
   },
 }
 `;

@@ -12,7 +12,14 @@ exports[`is a valid Oxlint config 1`] = `
       "specifier": "@stylistic/eslint-plugin",
     },
   ],
+  "plugins": [
+    "import",
+    "jest",
+    "unicorn",
+    "vitest",
+  ],
   "rules": {
+    "import/newline-after-import": "error",
     "perfectionist/sort-array-includes": [
       "error",
       {
@@ -260,6 +267,7 @@ exports[`is a valid Oxlint config 1`] = `
         },
       },
     ],
+    "unicorn/empty-brace-spaces": "error",
   },
 }
 `;

@@ -6,6 +6,7 @@ test('exposes correct public API', () => {
 		configStylisticBase: expect.any(Object),
 		configStylisticConfigFiles: expect.any(Object),
 		configStylisticJSXFiles: expect.any(Object),
+		configStylisticTestFiles: expect.any(Object),
 		default: expect.any(Object),
 	});
 });

@@ -12,7 +12,9 @@ export default defineConfig({
 			neverBundle: true,
 		},
 		dts: {
-			eager: true,
+			tsc: {
+				eager: true,
+			},
 		},
 		entry: 'src/index.ts',
 		failOnWarn: true,

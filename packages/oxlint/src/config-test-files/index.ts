@@ -1,8 +1,7 @@
 import type { OxlintConfigOverrideEntry } from '@standard-config/utilities/types';
 
 /**
- * Optional config entry containing core rules that target test files. Intended
- * for explicit overrides.
+ * Use these optional core rules in overrides for test files.
  */
 const config: OxlintConfigOverrideEntry = {
 	rules: {

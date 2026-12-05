@@ -11,7 +11,7 @@ import configStylisticJSXFiles from '../config-jsx-files/index.ts';
 import configStylisticTestFiles from '../config-test-files/index.ts';
 
 /**
- * Resolved Standard Config entry containing stylistic rules.
+ * This config combines the base stylistic rules with file-specific overrides.
  */
 const config: OxlintConfig = mergeConfig(configStylisticBase, {
 	overrides: [

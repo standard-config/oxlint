@@ -3,8 +3,7 @@ import { RESTRICTED_TYPES } from '@standard-config/utilities/constants';
 import includesCoreConfig from '@standard-config/utilities/includes-core-config';
 
 /**
- * Optional config entry containing React-related rules that target JSX files.
- * Intended for explicit overrides.
+ * Use these optional React rules in overrides for JSX files.
  */
 const config: OxlintConfigOverrideEntry = {
 	rules: {

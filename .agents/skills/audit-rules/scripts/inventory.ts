@@ -8,26 +8,21 @@ import process from 'node:process';
 const RELEASE_TIMEOUT_MS = 15_000;
 const SCRIPT_DIRECTORY = import.meta.dirname;
 
-// The options the parser accepts other than `--help`, which the help must
-// document exactly
+// List these exact options in usage and help. Handle `--help` separately.
 export const OPTIONS = ['--json', '--release-notes', '--tracked-only'] as const;
 
 // Load the compiler at run time so a missing installation reaches the command’s
-// failure handler
+// failure handler.
 let ts: typeof TypeScript;
 
-/**
- * Load the TypeScript compiler to parse config source files.
- */
+// Load the TypeScript compiler to parse config source files.
 export const loadTypeScript = async (): Promise<void> => {
 	const module = await import('typescript');
 
 	ts = module.default;
 };
 
-/**
- * Find the repository root by searching upward from the given path.
- */
+// Find the repository root by searching upward from the given path.
 const findRepositoryRoot = (startPath: string): string => {
 	let currentPath = resolve(startPath);
 
@@ -51,10 +46,8 @@ const findRepositoryRoot = (startPath: string): string => {
 	}
 };
 
-/**
- * Resolve the Oxlint executable at run time so a missing installation reaches
- * the command’s failure handler.
- */
+// Resolve the Oxlint executable at run time so a missing installation reaches
+// the command’s failure handler.
 const resolveOxlintBinPath = (): string =>
 	join(
 		dirname(createRequire(import.meta.url).resolve('oxlint/package.json')),
@@ -145,27 +138,21 @@ export class RegistryFormatError extends Error {
 	}
 }
 
-/**
- * Check whether a value is a non-null, non-array object.
- */
+// Check whether a value is a non-null, non-array object.
 const isRecord = (value: unknown): value is Record<string, unknown> =>
 	typeof value === 'object' && value !== null && !Array.isArray(value);
 
-/**
- * Use forward slashes and strip a leading `./` from a repository path.
- */
+// Use forward slashes and strip a leading `./` from a repository path.
 const normalizeRepositoryRelativePath = (path: string): string =>
 	path.replaceAll('\\', '/').replace(/^\.\/+/, '');
 
-/**
- * Return the path relative to the repository root, using forward slashes.
- */
+// Return the path relative to the repository root, using forward slashes.
 const getRepositoryRelativePath = (
 	repositoryRoot: string,
 	path: string
 ): string => normalizeRepositoryRelativePath(relative(repositoryRoot, path));
 
-/** Alternative built-in plugin declarations accepted by Oxlint. */
+// Oxlint accepts these aliases for built-in plugins.
 const PLUGIN_ALIASES = new Map([
 	['@typescript-eslint', 'typescript'],
 	['deepscan', 'oxc'],
@@ -180,7 +167,7 @@ const PLUGIN_ALIASES = new Map([
 	['typescript_eslint', 'typescript'],
 ]);
 
-/** Normalize npm package spellings and built-in plugin declarations. */
+// Normalize npm package spellings and built-in plugin declarations.
 const normalizePluginName = (plugin: string): string => {
 	const name = plugin
 		.replace(/^(@[^/]+)\/(?:eslint|oxlint)-plugin$/, '$1')
@@ -188,7 +175,7 @@ const normalizePluginName = (plugin: string): string => {
 	return PLUGIN_ALIASES.get(name) ?? name;
 };
 
-/** Return the declared plugin prefix, including scoped package names. */
+// Return the declared plugin prefix, including scoped package names.
 const getRuleSource = (rule: string): string => {
 	const separator = rule.startsWith('@')
 		? rule.lastIndexOf('/')
@@ -196,7 +183,7 @@ const getRuleSource = (rule: string): string => {
 	return separator === -1 ? '' : rule.slice(0, separator);
 };
 
-/** Recognize alternate built-in prefixes so their original rule IDs are reported. */
+// Accept core plugin prefixes, aliases, and the empty prefix for bare rules.
 const isCoreRuleSource = (
 	source: string,
 	registrySources: ReadonlySet<string>
@@ -211,9 +198,7 @@ const isCoreRuleSource = (
 	);
 };
 
-/**
- * Read a statically known property name.
- */
+// Read a statically known property name.
 const getPropertyName = (
 	name: TypeScript.PropertyName,
 	variables: ReadonlyMap<string, TypeScript.Expression>
@@ -239,9 +224,7 @@ const getPropertyName = (
 	);
 };
 
-/**
- * Strip parentheses and type-only syntax to expose the underlying expression.
- */
+// Strip parentheses and type-only syntax to expose the underlying expression.
 const unwrapExpression = (
 	expression: TypeScript.Expression
 ): TypeScript.Expression => {
@@ -260,9 +243,7 @@ const unwrapExpression = (
 	return currentExpression;
 };
 
-/**
- * Map local constant bindings to their declared initializers.
- */
+// Map local constant bindings to their declared initializers.
 const collectVariables = (
 	sourceFile: TypeScript.SourceFile
 ): Map<string, TypeScript.Expression> => {
@@ -287,9 +268,7 @@ const collectVariables = (
 	return variables;
 };
 
-/**
- * Follow local references, stopping at unknown names or cycles.
- */
+// Follow local references, stopping at unknown names or cycles.
 const resolveExpression = (
 	expression: TypeScript.Expression,
 	variables: ReadonlyMap<string, TypeScript.Expression>,
@@ -334,9 +313,7 @@ const resolveExpression = (
 	return resolveExpression(initializer, variables, seenIdentifiers);
 };
 
-/**
- * Collect plugin names listed directly in the array.
- */
+// Collect plugin names listed directly in the array.
 const collectDirectStringArrayEntries = (
 	expression: TypeScript.Expression,
 	variables: ReadonlyMap<string, TypeScript.Expression>
@@ -366,10 +343,8 @@ const collectDirectStringArrayEntries = (
 	return values;
 };
 
-/**
- * Find possible scalar severities, following only the first value of each
- * rule tuple. An empty spread can leave the severity to a later element.
- */
+// Find possible scalar severities, following only the first value of each rule
+// tuple. An empty spread can leave the severity to a later element.
 const getRuleSeverities = (
 	setting: TypeScript.Expression,
 	variables: ReadonlyMap<string, TypeScript.Expression>,
@@ -424,7 +399,7 @@ const getRuleSeverities = (
 
 type RuleSeverity = 'disabled' | 'enabled' | 'unknown';
 
-/** Classify the literal severity, preserving values that require inspection. */
+// Classify a literal severity as enabled, disabled, or unknown.
 const classifySeverity = (
 	severity: TypeScript.Expression | undefined
 ): RuleSeverity => {
@@ -470,10 +445,8 @@ const classifySeverity = (
 
 type ObjectProperties = Map<string, Set<TypeScript.Expression>>;
 
-/**
- * Apply local object spreads and assignments in JavaScript key order. Unknown
- * conditions preserve both possible values for each property.
- */
+// Apply local object spreads and assignments in JavaScript key order. Unknown
+// conditions preserve both possible values for each property.
 const collectObjectProperties = (
 	expression: TypeScript.Expression,
 	variables: ReadonlyMap<string, TypeScript.Expression>,
@@ -547,9 +520,7 @@ const collectObjectProperties = (
 	}
 };
 
-/**
- * Read the possible severity of each rule under its declared name.
- */
+// Read the possible severity of each rule under its declared name.
 const getRuleSettings = (
 	expression: TypeScript.Expression,
 	variables: ReadonlyMap<string, TypeScript.Expression>
@@ -578,9 +549,7 @@ const getRuleSettings = (
 	return settings;
 };
 
-/**
- * Read direct plugin entries and rule settings without evaluating the config.
- */
+// Read direct plugin entries and rule settings without evaluating the config.
 export const parseConfigSource = (
 	sourceText: string,
 	fileName = 'config.ts'
@@ -642,9 +611,7 @@ export const parseConfigSource = (
 	};
 };
 
-/**
- * Read a rule from its registry row, skipping table headers and separators.
- */
+// Read a rule from its registry row, skipping table headers and separators.
 const parseRegistryTableRow = (
 	line: string,
 	category: string,
@@ -680,9 +647,7 @@ const parseRegistryTableRow = (
 	};
 };
 
-/**
- * Parse and validate the Markdown registry emitted by the installed Oxlint.
- */
+// Parse and validate the Markdown registry emitted by the installed Oxlint.
 export const parseRuleRegistry = (output: string): RuleRegistry => {
 	const categoryCounts = new Map<string, number>();
 	const parsedCategoryCounts = new Map<string, number>();
@@ -795,9 +760,7 @@ type RunCommand = (
 	cwd: string
 ) => CommandResult;
 
-/**
- * Run a command and capture its output, exit status, and any launch error.
- */
+// Run a command and capture its output, exit status, and any launch error.
 const runCommand: RunCommand = (command, arguments_, cwd) => {
 	const result = spawnSync(command, arguments_, {
 		cwd,
@@ -812,9 +775,7 @@ const runCommand: RunCommand = (command, arguments_, cwd) => {
 	};
 };
 
-/**
- * List the files Git tracks under `packages`, relative to the repository root.
- */
+// List the files Git tracks under `packages`, relative to the repository root.
 export const resolveTrackedPaths = (
 	repositoryRoot: string,
 	execute: RunCommand = runCommand
@@ -854,16 +815,14 @@ export const resolveTrackedPaths = (
 
 type RunOxlint = (arguments_: string[]) => string;
 
-/**
- * Return the output of the installed Oxlint CLI using the inventory config.
- */
+// Return the output of the installed Oxlint CLI using the inventory config.
 const runOxlint: RunOxlint = (arguments_) => {
 	const result = spawnSync(
 		process.execPath,
 		[
 			resolveOxlintBinPath(),
 			// Use the inventory config to read the registry without loading
-			// project configs or their build outputs
+			// project configs or their build outputs.
 			'--config',
 			join(SCRIPT_DIRECTORY, 'inventory.oxlintrc.json'),
 			...arguments_,
@@ -899,9 +858,7 @@ const runOxlint: RunOxlint = (arguments_) => {
 	return result.stdout;
 };
 
-/**
- * Extract the installed version from Oxlint’s CLI output.
- */
+// Extract the installed version from Oxlint’s CLI output.
 const parseOxlintVersion = (output: string): string => {
 	const version = /(?:Version:\s*)?(\d+\.\d+\.\d+(?:-[\w.-]+)?)/.exec(
 		output
@@ -916,17 +873,13 @@ const parseOxlintVersion = (output: string): string => {
 	return version;
 };
 
-/**
- * `--rules` emits nothing unless an output format is selected, so the request
- * pairs it with `--format=default` to obtain the Markdown registry.
- */
+// Read the rule registry from the category tables in Oxlint’s
+// `--rules --format=default` output.
 export const resolveRuleRegistry = (
 	execute: RunOxlint = runOxlint
 ): RuleRegistry => parseRuleRegistry(execute(['--rules', '--format=default']));
 
-/**
- * Include the config path in diagnostics when parsing fails.
- */
+// Include the config path in diagnostics when parsing fails.
 const readConfigSource = (configPath: string): ConfigSource => {
 	const source = readFileSync(configPath, 'utf8');
 
@@ -938,9 +891,7 @@ const readConfigSource = (configPath: string): ConfigSource => {
 	}
 };
 
-/**
- * Read the `name` string from a package manifest.
- */
+// Read the `name` string from a package manifest.
 const readPackageName = (packagePath: string): string => {
 	const packageJson: unknown = JSON.parse(readFileSync(packagePath, 'utf8'));
 
@@ -951,9 +902,7 @@ const readPackageName = (packagePath: string): string => {
 	return packageJson.name;
 };
 
-/**
- * Find package manifests, base configs, and overrides in the working tree.
- */
+// Find package manifests, base configs, and overrides in the working tree.
 const discoverFilesystemPackageFiles = (
 	repositoryRoot: string
 ): PackageFiles[] => {
@@ -1001,9 +950,7 @@ const discoverFilesystemPackageFiles = (
 	return packageFiles;
 };
 
-/**
- * Find package manifests, base configs, and overrides among Git-tracked paths.
- */
+// Find package manifests, base configs, and overrides among Git-tracked paths.
 const discoverTrackedPackageFiles = (
 	repositoryRoot: string,
 	trackedPaths: ReadonlySet<string>
@@ -1085,9 +1032,7 @@ const discoverTrackedPackageFiles = (
 	return packageFiles;
 };
 
-/**
- * Find package files in the working tree, using only tracked paths if supplied.
- */
+// Find package files in the working tree, using only tracked paths if supplied.
 const discoverPackageFiles = (
 	repositoryRoot: string,
 	trackedPaths?: ReadonlySet<string>
@@ -1096,15 +1041,11 @@ const discoverPackageFiles = (
 		? discoverFilesystemPackageFiles(repositoryRoot)
 		: discoverTrackedPackageFiles(repositoryRoot, trackedPaths);
 
-/**
- * Check whether Oxlint lists the rule in its nursery category.
- */
+// Check whether Oxlint lists the rule in its nursery category.
 const isNurseryRule = (rule: RegistryRule): boolean =>
 	rule.category.toLowerCase() === 'nursery';
 
-/**
- * Check rule coverage and settings against each package’s plugin ownership.
- */
+// Check rule coverage and settings against each package’s plugin ownership.
 export const buildInventory = ({
 	registry,
 	repositoryRoot,
@@ -1252,15 +1193,11 @@ export const buildInventory = ({
 	};
 };
 
-/**
- * Return the GitHub release page for the given Oxlint version.
- */
+// Return the GitHub release page for the given Oxlint version.
 export const getDefaultReleaseUrl = (version: string): string =>
 	`https://github.com/oxc-project/oxc/releases/tag/oxlint_v${encodeURIComponent(version)}`;
 
-/**
- * Fetch the release notes and their GitHub URL for the given Oxlint version.
- */
+// Fetch the release notes and their GitHub URL for the given Oxlint version.
 export const fetchReleaseNotes = async (
 	version: string,
 	request: typeof fetch = fetch
@@ -1302,9 +1239,7 @@ export const fetchReleaseNotes = async (
 	};
 };
 
-/**
- * Parse inventory flags and display usage for `--help`.
- */
+// Parse inventory flags and display usage for `--help`.
 const parseCliOptions = (arguments_: string[]): CliOptions => {
 	const options: CliOptions = {
 		help: false,
@@ -1361,9 +1296,7 @@ const parseCliOptions = (arguments_: string[]): CliOptions => {
 	return options;
 };
 
-/**
- * List the findings under their label, or say that the check found no gaps.
- */
+// List the findings under their label, or say that the check found no gaps.
 const formatIssueList = (
 	label: string,
 	issues: string[],
@@ -1381,9 +1314,7 @@ const formatIssueList = (
 	}
 };
 
-/**
- * Format the registry totals and each package’s findings as a text report.
- */
+// Format the registry totals and each package’s findings as a text report.
 const formatInventory = (report: InventoryReport): string => {
 	const output = [
 		'Oxlint rule inventory',
@@ -1442,9 +1373,7 @@ const formatInventory = (report: InventoryReport): string => {
 	return `${output.join('\n')}\n`;
 };
 
-/**
- * Load Oxlint’s registry and run the rule inventory.
- */
+// Load Oxlint’s registry and run the rule inventory.
 const runInventory = (trackedOnly: boolean): InventoryReport => {
 	const repositoryRoot = findRepositoryRoot(SCRIPT_DIRECTORY);
 	const version = parseOxlintVersion(runOxlint(['--version']));
@@ -1461,9 +1390,7 @@ const runInventory = (trackedOnly: boolean): InventoryReport => {
 	});
 };
 
-/**
- * Print the inventory in the requested format and signal findings on exit.
- */
+// Print the inventory in the requested format and signal findings on exit.
 const main = async (): Promise<void> => {
 	const options = parseCliOptions(process.argv.slice(2));
 

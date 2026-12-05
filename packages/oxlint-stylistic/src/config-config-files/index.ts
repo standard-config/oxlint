@@ -1,8 +1,7 @@
 import type { OxlintConfigOverrideEntry } from '@standard-config/utilities/types';
 
 /**
- * Optional config entry containing stylistic rules that target config files.
- * Intended for explicit overrides.
+ * Use these optional stylistic rules in overrides for config files.
  */
 const config: OxlintConfigOverrideEntry = {
 	rules: {

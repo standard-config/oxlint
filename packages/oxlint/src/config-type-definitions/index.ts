@@ -1,8 +1,7 @@
 import type { OxlintConfigOverrideEntry } from '@standard-config/utilities/types';
 
 /**
- * Optional config entry containing core rules that target type definition
- * files. Intended for explicit overrides.
+ * Use these optional core rules in overrides for type definition files.
  */
 const config: OxlintConfigOverrideEntry = {
 	rules: {

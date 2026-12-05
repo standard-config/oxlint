@@ -3,7 +3,7 @@ import includesCoreConfig from '@standard-config/utilities/includes-core-config'
 import resolvePlugin from '@standard-config/utilities/resolve-plugin';
 
 /**
- * Base config entry containing React-related rules. No overrides included.
+ * This config applies React rules without file-specific overrides.
  */
 const config: OxlintConfigBaseEntry = {
 	plugins: [
@@ -12,7 +12,7 @@ const config: OxlintConfigBaseEntry = {
 		'react-perf',
 
 		// The JSX config uses `typescript/no-restricted-types` when the core
-		// config is available
+		// config is available.
 		...(includesCoreConfig() ? (['typescript'] as const) : []),
 	],
 	jsPlugins: [

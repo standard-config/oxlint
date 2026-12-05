@@ -2,7 +2,7 @@ import type { OxlintConfigCoreBaseEntry } from '@standard-config/utilities/types
 import { RESTRICTED_TYPES } from '@standard-config/utilities/constants';
 
 /**
- * Base config entry containing core rules. No overrides included.
+ * This config applies core rules without file-specific overrides.
  */
 const config: OxlintConfigCoreBaseEntry = {
 	plugins: [

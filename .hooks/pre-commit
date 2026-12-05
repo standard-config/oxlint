@@ -1,11 +1,11 @@
 #!/bin/sh
 
-# Enable strict mode
+# Enable strict mode.
 set -eu
 
-# Sync `README.md`
+# Copy the root README into the core package and stage the copy.
 cp README.md packages/oxlint/README.md
 git add --update packages/oxlint/README.md
 
-# Lint staged files
+# Lint staged files.
 vp staged

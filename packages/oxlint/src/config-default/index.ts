@@ -11,7 +11,7 @@ import configTestFiles from '../config-test-files/index.ts';
 import configTypeDefinitions from '../config-type-definitions/index.ts';
 
 /**
- * Resolved Standard Config core entry.
+ * This config combines the base core rules with file-specific overrides.
  */
 const config: OxlintConfig = mergeConfig(configBase, {
 	overrides: [

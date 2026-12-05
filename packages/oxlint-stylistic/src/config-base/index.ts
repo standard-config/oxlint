@@ -2,7 +2,7 @@ import type { OxlintConfigBaseEntry } from '@standard-config/utilities/types';
 import resolvePlugin from '@standard-config/utilities/resolve-plugin';
 
 /**
- * Base config entry containing stylistic rules. No overrides included.
+ * This config applies stylistic rules without file-specific overrides.
  */
 const config: OxlintConfigBaseEntry = {
 	plugins: [

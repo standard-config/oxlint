@@ -28,3 +28,19 @@ export const RESTRICTED_TYPES: OxlintRuleSettings<'typescript/no-restricted-type
 		'null': true,
 		'object': true,
 	} as const;
+
+export const VALID_TEST_TITLES = {
+	disallowedWords: [
+		'correctly',
+		'handles',
+		'properly',
+		'successfully',
+		'works',
+	],
+	ignoreTypeOfDescribeName: true,
+	mustNotMatch: {
+		describe: String.raw`\$(?:input|options)\b|%[jopO]`,
+		it: String.raw`^(?:(?:@[^\s\x60/]*/[^\s\x60]*(?:[\s\x60]|$))*(?:[^@]|@[^\s\x60/]*(?:[\s\x60]|$))){81,}|\$(?:input|options)\b|%[jopO]`,
+		test: String.raw`^(?:(?:@[^\s\x60/]*/[^\s\x60]*(?:[\s\x60]|$))*(?:[^@]|@[^\s\x60/]*(?:[\s\x60]|$))){81,}|\$(?:input|options)\b|%[jopO]`,
+	},
+} as const;

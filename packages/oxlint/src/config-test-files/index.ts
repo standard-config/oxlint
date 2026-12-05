@@ -56,7 +56,6 @@ const config: OxlintConfigOverrideEntry = {
 		'jest/valid-describe-callback': 'error',
 		'jest/valid-expect': 'error',
 		'jest/valid-expect-in-promise': 'error',
-		'jest/valid-title': 'error',
 		'oxc/approx-constant': 'off',
 		'oxc/no-accumulating-spread': 'off',
 		'oxc/no-map-spread': 'off',
@@ -152,7 +151,6 @@ const config: OxlintConfigOverrideEntry = {
 		'vitest/valid-describe-callback': 'error',
 		'vitest/valid-expect': 'error',
 		'vitest/valid-expect-in-promise': 'error',
-		'vitest/valid-title': 'error',
 		'vitest/warn-todo': 'warn',
 	},
 };

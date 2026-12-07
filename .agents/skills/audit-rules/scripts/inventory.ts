@@ -11,11 +11,9 @@ const SCRIPT_DIRECTORY = import.meta.dirname;
 // List these exact options in usage and help. Handle `--help` separately.
 export const OPTIONS = ['--json', '--release-notes', '--tracked-only'] as const;
 
-// Load the compiler at run time so a missing installation reaches the command’s
-// failure handler.
 let ts: typeof TypeScript;
 
-// Load the TypeScript compiler to parse config source files.
+// Load TypeScript on demand so the CLI can report a missing installation.
 export const loadTypeScript = async (): Promise<void> => {
 	const module = await import('typescript');
 
@@ -46,8 +44,7 @@ const findRepositoryRoot = (startPath: string): string => {
 	}
 };
 
-// Resolve the Oxlint executable at run time so a missing installation reaches
-// the command’s failure handler.
+// Resolve Oxlint on demand so the CLI can report a missing installation.
 const resolveOxlintBinPath = (): string =>
 	join(
 		dirname(createRequire(import.meta.url).resolve('oxlint/package.json')),
@@ -138,7 +135,7 @@ export class RegistryFormatError extends Error {
 	}
 }
 
-// Check whether a value is a non-null, non-array object.
+// Check for an object, excluding arrays and `null`.
 const isRecord = (value: unknown): value is Record<string, unknown> =>
 	typeof value === 'object' && value !== null && !Array.isArray(value);
 
@@ -167,7 +164,7 @@ const PLUGIN_ALIASES = new Map([
 	['typescript_eslint', 'typescript'],
 ]);
 
-// Normalize npm package spellings and built-in plugin declarations.
+// Normalize npm plugin names and resolve aliases for built-in Oxlint plugins.
 const normalizePluginName = (plugin: string): string => {
 	const name = plugin
 		.replace(/^(@[^/]+)\/(?:eslint|oxlint)-plugin$/, '$1')
@@ -313,7 +310,7 @@ const resolveExpression = (
 	return resolveExpression(initializer, variables, seenIdentifiers);
 };
 
-// Collect plugin names listed directly in the array.
+// Collect direct plugin names. Spreads can add supplemental plugins.
 const collectDirectStringArrayEntries = (
 	expression: TypeScript.Expression,
 	variables: ReadonlyMap<string, TypeScript.Expression>
@@ -445,8 +442,8 @@ const classifySeverity = (
 
 type ObjectProperties = Map<string, Set<TypeScript.Expression>>;
 
-// Apply local object spreads and assignments in JavaScript key order. Unknown
-// conditions preserve both possible values for each property.
+// Apply spreads and property assignments in source order. When a condition is
+// unknown, keep the possible values from both branches.
 const collectObjectProperties = (
 	expression: TypeScript.Expression,
 	variables: ReadonlyMap<string, TypeScript.Expression>,
@@ -815,14 +812,13 @@ export const resolveTrackedPaths = (
 
 type RunOxlint = (arguments_: string[]) => string;
 
-// Return the output of the installed Oxlint CLI using the inventory config.
+// Use the empty inventory config to read the rule registry without loading
+// project configs or their build outputs.
 const runOxlint: RunOxlint = (arguments_) => {
 	const result = spawnSync(
 		process.execPath,
 		[
 			resolveOxlintBinPath(),
-			// Use the inventory config to read the registry without loading
-			// project configs or their build outputs.
 			'--config',
 			join(SCRIPT_DIRECTORY, 'inventory.oxlintrc.json'),
 			...arguments_,
@@ -873,8 +869,7 @@ const parseOxlintVersion = (output: string): string => {
 	return version;
 };
 
-// Read the rule registry from the category tables in Oxlint’s
-// `--rules --format=default` output.
+// Read the rule registry from `oxlint --rules --format=default`.
 export const resolveRuleRegistry = (
 	execute: RunOxlint = runOxlint
 ): RuleRegistry => parseRuleRegistry(execute(['--rules', '--format=default']));

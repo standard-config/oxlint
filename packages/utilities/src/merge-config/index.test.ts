@@ -47,7 +47,9 @@ test('merges two valid configs', () => {
 
 test('throws a `TypeError` when a config is missing', () => {
 	/* @ts-expect-error */
-	expect(() => mergeConfig()).toThrow(TypeError);
+	expect(() => mergeConfig()).toThrowErrorMatchingInlineSnapshot(
+		`[TypeError: [standard-config] Expected the config to be an object]`
+	);
 
 	/* @ts-expect-error */
 	expect(() => mergeConfig({})).toThrow(TypeError);

@@ -11,8 +11,8 @@ const config: OxlintConfigBaseEntry = {
 		'react',
 		'react-perf',
 
-		// The JSX config uses `typescript/no-restricted-types` when the core
-		// config is available.
+		// When the core config is available, the JSX override needs the
+		// TypeScript plugin for `typescript/no-restricted-types`.
 		...(includesCoreConfig() ? (['typescript'] as const) : []),
 	],
 	jsPlugins: [

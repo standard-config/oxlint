@@ -2,7 +2,7 @@ import type { OxlintConfigPluginEntry } from '../types/index.d.ts';
 import { fileURLToPath } from 'node:url';
 
 /**
- * Pairs the plugin name with its resolved path or, on failure, its specifier.
+ * Pairs the name with a resolved path, falling back to the plugin specifier.
  *
  * @example
  *

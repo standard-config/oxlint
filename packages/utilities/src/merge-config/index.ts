@@ -18,7 +18,7 @@ export default function mergeConfig(
 ): OxlintConfig {
 	if (!(isObject(baseConfig) && isObject(extensionConfig))) {
 		throw new TypeError(
-			'Standard Config error: expected config to be an object'
+			'[standard-config] Expected the config to be an object'
 		);
 	}
 

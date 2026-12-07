@@ -61,7 +61,7 @@ export default defineConfig();
 
 ### Do I need to install ESLint?
 
-This config loads an ESLint plugin via Oxlint’s [JS plugins](https://oxc.rs/docs/guide/usage/linter/js-plugins.html). If you encounter any ESLint-related errors, you may need to install `eslint` in your project.
+This config loads ESLint plugins via Oxlint’s [JS plugins](https://oxc.rs/docs/guide/usage/linter/js-plugins.html). If you encounter any ESLint-related errors, try installing `eslint` in your project.
 
 And if you only want to suppress missing peer dependency warnings, you can [configure `pnpm`](https://pnpm.io/settings#peerdependencyrules) not to flag `eslint`:
 

@@ -18,4 +18,11 @@ test('maintains circular references', () => {
 
 	expect(result).toStrictEqual({ foo: 1, bar: result });
 	expect(result).not.toBe(object);
+	expect(result.bar).toBe(result);
+});
+
+test('returns values that can’t be cloned', () => {
+	const object = { foo: () => {} };
+
+	expect(clone(object)).toBe(object);
 });

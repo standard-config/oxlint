@@ -8,7 +8,15 @@ This document records constraints, durable facts, maintenance decisions, and rat
 
 Declaring a supplemental plugin makes individual rules available without transferring responsibility for its inventory. The audit derives ownership from the [**Plugin declarations**](../AGENTS.md#rule-configuration) convention.
 
-When core is available, the [**React override**](../AGENTS.md#rule-configuration) permits the `null` type in JSX while retaining core’s other type restrictions. The test-file override then restores core’s disabled setting for tests that also match the JSX glob.
+When used with core, the [**React override**](../AGENTS.md#rule-configuration) permits the `null` type in JSX files while retaining core’s other type restrictions. The later test-file override restores core’s `off` setting for JSX files that also match the test glob.
+
+### Standalone Supplemental Configs
+
+JavaScript and TypeScript configs can use either supplemental config on its own by re-exporting its default config or passing it to Oxlint’s `extends`. The following behaviors are accepted for standalone use.
+
+`@standard-config/oxlint-stylistic` enables `import`, `jest`, `unicorn`, and `vitest` for selected rules. Without core’s explicit settings, Oxlint’s default `correctness` category enables additional rules at `warn`, including `jest/no-disabled-tests`. Disabling the category would also suppress default warnings from other enabled plugins.
+
+`@standard-config/oxlint-react` checks at import time whether it can resolve `@standard-config/oxlint` from its installation. If core resolves, React adds the `typescript` plugin and enforces core’s restrictions on `[]` and `object` in non-test JSX files even when the consumer uses React alone. For a direct re-export, adding the plugin also enables its default `correctness` warnings. With `extends`, Oxlint already enables `typescript` when the main config omits `plugins`, but React still configures `typescript/no-restricted-types` for JSX only when core resolves.
 
 ### Utilities Dependency Direction
 
@@ -27,3 +35,7 @@ The [**Oxlint compatibility**](../AGENTS.md#rule-configuration) requirement acco
 ### React Compiler Rule Coverage
 
 In the Oxlint 1.79.0 evaluation, `react/preserve-manual-memoization` was upstream-recommended but produced no diagnostics on its documented incomplete `useMemo` dependency example, which `react/exhaustive-deps` covered. Its `off` setting reflects that result rather than disagreement with the rule’s intent.
+
+### Type-Aware Linting
+
+The core config intentionally sets `options.typeAware` to `true` regardless of whether a type-aware linting backend is installed. Oxlint requires a backend to run with this setting. The project accepts the [README installation instructions](../README.md#install) as sufficient guidance for meeting that prerequisite.

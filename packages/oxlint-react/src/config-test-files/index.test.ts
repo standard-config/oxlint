@@ -5,17 +5,14 @@ import config from './index.ts';
 
 test('is a valid Oxlint config override', () => {
 	expectTypeOf(config).toEqualTypeOf<OxlintConfigOverrideEntry>();
-
-	expect(
-		defineConfig({
-			overrides: [
-				{
-					files: [],
-					...config,
-				},
-			],
-		})
-	).toBeTypeOf('object');
+	expectTypeOf(defineConfig).toBeCallableWith({
+		overrides: [
+			{
+				files: [],
+				...config,
+			},
+		],
+	});
 
 	expect(config).toMatchSnapshot();
 });

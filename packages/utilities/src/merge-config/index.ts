@@ -9,7 +9,8 @@ import clone from '../clone/index.ts';
 
 /**
  * Merges two Oxlint configs, combining arrays and merging objects shallowly.
- * The extension can remove a top-level property with `null` or `undefined`.
+ * Other extension values replace the base value, and `null` or `undefined`
+ * removes the top-level property.
  */
 export default function mergeConfig(
 	baseConfig: OxlintConfig,
@@ -33,11 +34,6 @@ export default function mergeConfig(
 			continue;
 		}
 
-		if (result[key] === undefined) {
-			(result as any)[key] = value;
-			continue;
-		}
-
 		if (isArray(value) && isArray(result[key])) {
 			const values = [...new Set([...result[key], ...value])];
 
@@ -49,7 +45,12 @@ export default function mergeConfig(
 			continue;
 		}
 
-		(result as any)[key] = { ...result[key], ...value };
+		if (isRecord(value) && isRecord(result[key])) {
+			(result as any)[key] = { ...result[key], ...value };
+			continue;
+		}
+
+		(result as any)[key] = value;
 	}
 
 	return result;
@@ -63,8 +64,15 @@ function isArray(value: unknown): value is unknown[] {
 }
 
 /**
- * Checks whether a value is a non-null object, including an array.
+ * Checks whether a value is an object, including arrays but excluding `null`.
  */
 function isObject(value: unknown): value is Record<string, unknown> {
 	return typeof value === 'object' && value !== null;
+}
+
+/**
+ * Checks whether a value is an object, excluding arrays and `null`.
+ */
+function isRecord(value: unknown): value is Record<string, unknown> {
+	return isObject(value) && !isArray(value);
 }

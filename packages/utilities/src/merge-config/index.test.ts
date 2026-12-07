@@ -45,6 +45,24 @@ test('merges two valid configs', () => {
 	});
 });
 
+test('replaces values that aren’t objects or arrays', () => {
+	const result = mergeConfig(
+		{ $schema: './foo.json' } as never,
+		{ $schema: './bar.json' } as never
+	);
+
+	expect(result).toStrictEqual({ $schema: './bar.json' });
+});
+
+test('replaces values when only one config uses an array', () => {
+	const result = mergeConfig(
+		{ ignorePatterns: ['foo/**'] },
+		{ ignorePatterns: { bar: true } as never }
+	);
+
+	expect(result).toStrictEqual({ ignorePatterns: { bar: true } });
+});
+
 test('throws a `TypeError` when a config is missing', () => {
 	/* @ts-expect-error */
 	expect(() => mergeConfig()).toThrowErrorMatchingInlineSnapshot(
@@ -58,24 +76,24 @@ test('throws a `TypeError` when a config is missing', () => {
 	expect(() => mergeConfig(undefined, {})).toThrow(TypeError);
 });
 
-test('removes config properties that resolve to `undefined`', () => {
-	const result = mergeConfig(
-		{
-			settings: {
-				vitest: {
-					typecheck: true,
-				},
-			},
-			rules: {
-				'vitest/require-top-level-describe': 'off',
+test('removes config properties set to `null` or `undefined`', () => {
+	const config: OxlintConfig = {
+		settings: {
+			vitest: {
+				typecheck: true,
 			},
 		},
-		{
-			settings: undefined,
-		}
-	);
+		rules: {
+			'vitest/require-top-level-describe': 'off',
+		},
+	};
 
-	expect(result).toStrictEqual({
+	expect(mergeConfig(config, { settings: null } as never)).toStrictEqual({
+		rules: {
+			'vitest/require-top-level-describe': 'off',
+		},
+	});
+	expect(mergeConfig(config, { settings: undefined })).toStrictEqual({
 		rules: {
 			'vitest/require-top-level-describe': 'off',
 		},

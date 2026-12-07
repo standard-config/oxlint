@@ -45,6 +45,71 @@ test('merges two valid configs', () => {
 	});
 });
 
+test('sorts combined plugins', () => {
+	expect(
+		mergeConfig({ plugins: ['unicorn'] }, { plugins: ['eslint'] })
+	).toStrictEqual({ plugins: ['eslint', 'unicorn'] });
+});
+
+test('removes repeated object entries from combined arrays', () => {
+	const result = mergeConfig(
+		{
+			jsPlugins: [
+				{ name: 'react-x', specifier: '@eslint-react/eslint-plugin' },
+			],
+		},
+		{
+			jsPlugins: [
+				{ name: 'react-x', specifier: '@eslint-react/eslint-plugin' },
+			],
+		}
+	);
+
+	expect(result).toStrictEqual({
+		jsPlugins: [
+			{ name: 'react-x', specifier: '@eslint-react/eslint-plugin' },
+		],
+	});
+});
+
+test('keeps the last of repeated entries to preserve override precedence', () => {
+	const result = mergeConfig(
+		{
+			overrides: [
+				{
+					files: ['**/*.test.ts'],
+					rules: { 'eslint/no-console': 'off' },
+				},
+				{ files: ['**/*.ts'], rules: { 'eslint/no-console': 'error' } },
+			],
+		},
+		{
+			overrides: [
+				{
+					files: ['**/*.test.ts'],
+					rules: { 'eslint/no-console': 'off' },
+				},
+			],
+		}
+	);
+
+	expect(result).toStrictEqual({
+		overrides: [
+			{ files: ['**/*.ts'], rules: { 'eslint/no-console': 'error' } },
+			{ files: ['**/*.test.ts'], rules: { 'eslint/no-console': 'off' } },
+		],
+	});
+});
+
+test('keeps the last of repeated strings to preserve pattern precedence', () => {
+	const result = mergeConfig(
+		{ ignorePatterns: ['dist/**', '!dist/keep'] },
+		{ ignorePatterns: ['dist/**'] }
+	);
+
+	expect(result).toStrictEqual({ ignorePatterns: ['!dist/keep', 'dist/**'] });
+});
+
 test('replaces values that aren’t objects or arrays', () => {
 	const result = mergeConfig(
 		{ $schema: './foo.json' } as never,

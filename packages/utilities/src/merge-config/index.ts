@@ -5,12 +5,13 @@ import type {
 	OxlintConfigBaseEntry,
 	OxlintConfigOverrideEntry,
 } from '../types/index.ts';
+import { isDeepStrictEqual } from 'node:util';
 import clone from '../clone/index.ts';
 
 /**
- * Merges two Oxlint configs, combining arrays and merging objects shallowly.
- * Other extension values replace the base value, and `null` or `undefined`
- * removes the top-level property.
+ * Merges two Oxlint configs. Matching objects merge shallowly, and combined
+ * arrays keep the last occurrence of each value. The extension replaces other
+ * values. Setting a top-level property to `null` or `undefined` removes it.
  */
 export default function mergeConfig(
 	baseConfig: OxlintConfig,
@@ -35,7 +36,7 @@ export default function mergeConfig(
 		}
 
 		if (isArray(value) && isArray(result[key])) {
-			const values = [...new Set([...result[key], ...value])];
+			const values = removeDuplicates([...result[key], ...value]);
 
 			(result as any)[key] =
 				key === 'plugins'
@@ -75,4 +76,17 @@ function isObject(value: unknown): value is Record<string, unknown> {
  */
 function isRecord(value: unknown): value is Record<string, unknown> {
 	return isObject(value) && !isArray(value);
+}
+
+/**
+ * Keeps the last of any deeply equal entries to preserve precedence in arrays
+ * such as `overrides` and `ignorePatterns`.
+ */
+function removeDuplicates(values: unknown[]): unknown[] {
+	return values.filter(
+		(value, index) =>
+			!values
+				.slice(index + 1)
+				.some((laterValue) => isDeepStrictEqual(value, laterValue))
+	);
 }

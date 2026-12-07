@@ -14,7 +14,6 @@ exports[`is a valid Oxlint config 1`] = `
   ],
   "plugins": [
     "import",
-    "jest",
     "unicorn",
     "vitest",
   ],

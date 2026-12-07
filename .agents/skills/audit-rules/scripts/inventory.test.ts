@@ -455,14 +455,13 @@ void describe('inventory', { concurrency: true }, () => {
 		const base = 'packages/example/src/config-base/index.ts';
 		const override = 'packages/example/src/config-tests/index.ts';
 		const registry: RuleRegistry = {
-			categoryCounts: { Style: 4 },
+			categoryCounts: { Style: 3 },
 			rules: [
 				{ category: 'Style', name: 'no-shadow', source: 'eslint' },
-				{ category: 'Style', name: 'padding', source: 'jest' },
 				{ category: 'Style', name: 'array-type', source: 'typescript' },
 				{ category: 'Style', name: 'padding', source: 'vitest' },
 			],
-			totalRuleCount: 4,
+			totalRuleCount: 3,
 		};
 
 		try {

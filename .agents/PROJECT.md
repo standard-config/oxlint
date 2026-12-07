@@ -14,7 +14,7 @@ When used with core, the [**React override**](../AGENTS.md#rule-configuration) p
 
 JavaScript and TypeScript configs can use either supplemental config on its own by re-exporting its default config or passing it to Oxlint’s `extends`. The following behaviors are accepted for standalone use.
 
-`@standard-config/oxlint-stylistic` enables `import`, `jest`, `unicorn`, and `vitest` for selected rules. Without core’s explicit settings, Oxlint’s default `correctness` category enables additional rules at `warn`, including `jest/no-disabled-tests`. Disabling the category would also suppress default warnings from other enabled plugins.
+`@standard-config/oxlint-stylistic` enables `import`, `unicorn`, and `vitest` for selected rules. Without core’s explicit settings, Oxlint’s default `correctness` category enables additional rules at `warn`, including `vitest/no-disabled-tests`. Disabling the category would also suppress default warnings from other enabled plugins.
 
 `@standard-config/oxlint-react` checks at import time whether it can resolve `@standard-config/oxlint` from its installation. If core resolves, React adds the `typescript` plugin and enforces core’s restrictions on `[]` and `object` in non-test JSX files even when the consumer uses React alone. For a direct re-export, adding the plugin also enables its default `correctness` warnings. With `extends`, Oxlint already enables `typescript` when the main config omits `plugins`, but React still configures `typescript/no-restricted-types` for JSX only when core resolves.
 

@@ -1,21 +1,10 @@
 import type { OxlintConfigOverrideEntry } from '@standard-config/utilities/types';
-import { VALID_TEST_TITLES } from '@standard-config/utilities/constants';
 
 /**
  * Use these optional stylistic rules in overrides for test files.
  */
 const config: OxlintConfigOverrideEntry = {
 	rules: {
-		'jest/max-nested-describe': ['error', { max: 1 }],
-		'jest/padding-around-after-all-blocks': 'error',
-		'jest/padding-around-after-each-blocks': 'error',
-		'jest/padding-around-before-all-blocks': 'error',
-		'jest/padding-around-before-each-blocks': 'error',
-		'jest/padding-around-describe-blocks': 'error',
-		'jest/padding-around-expect-groups': 'error',
-		'jest/padding-around-test-blocks': 'error',
-		'jest/prefer-lowercase-title': ['error', { ignore: ['describe'] }],
-		'jest/valid-title': ['error', VALID_TEST_TITLES],
 		'stylistic/lines-around-comment': [
 			'error',
 			{
@@ -40,7 +29,25 @@ const config: OxlintConfigOverrideEntry = {
 		'vitest/padding-around-expect-groups': 'error',
 		'vitest/padding-around-test-blocks': 'error',
 		'vitest/prefer-lowercase-title': ['error', { ignore: ['describe'] }],
-		'vitest/valid-title': ['error', VALID_TEST_TITLES],
+		'vitest/valid-title': [
+			'error',
+			{
+				disallowedWords: [
+					'correctly',
+					'handles',
+					'properly',
+					'successfully',
+					'works',
+				],
+				ignoreTypeOfDescribeName: true,
+				mustNotMatch: {
+					describe: String.raw`\$(?:input|options)\b|%[jopO]`,
+					it: String.raw`^(?:(?:@[^\s\x60/]*/[^\s\x60]*(?:[\s\x60]|$))*(?:[^@]|@[^\s\x60/]*(?:[\s\x60]|$))){81,}|\$(?:input|options)\b|%[jopO]`,
+					/* oxlint-disable-next-line perfectionist/sort-objects */
+					test: String.raw`^(?:(?:@[^\s\x60/]*/[^\s\x60]*(?:[\s\x60]|$))*(?:[^@]|@[^\s\x60/]*(?:[\s\x60]|$))){81,}|\$(?:input|options)\b|%[jopO]`,
+				},
+			},
+		],
 	},
 };
 

@@ -1,9 +1,6 @@
-let hasCoreConfig = false;
+import isResolvable from '../is-resolvable/index.ts';
 
-try {
-	import.meta.resolve('@standard-config/oxlint');
-	hasCoreConfig = true;
-} catch {}
+const hasCoreConfig = isResolvable('@standard-config/oxlint');
 
 /**
  * Checks whether `@standard-config/oxlint` is available.

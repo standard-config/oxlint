@@ -1,4 +1,5 @@
 import type { OxlintConfig } from 'oxlint';
+import isResolvable from '@standard-config/utilities/is-resolvable';
 import mergeConfig from '@standard-config/utilities/merge-config';
 import { defineConfig as oxlintDefineConfig } from 'oxlint';
 import configCore from '../config-default/index.ts';
@@ -9,17 +10,18 @@ for (const config of [
 	'@standard-config/oxlint-react',
 	'@standard-config/oxlint-stylistic',
 ] as const) {
-	let resolvedConfig: OxlintConfig | undefined;
+	// Skip unresolved packages and let import errors propagate.
+	if (!isResolvable(config)) {
+		continue;
+	}
 
-	try {
-		/* oxlint-disable-next-line typescript/no-unsafe-assignment */
-		const module = await import(config);
-		/* oxlint-disable-next-line typescript/no-unsafe-member-access */
-		resolvedConfig = module.default as OxlintConfig;
-	} catch {}
+	/* oxlint-disable-next-line typescript/no-unsafe-assignment */
+	const module = await import(config);
+	/* oxlint-disable-next-line typescript/no-unsafe-member-access */
+	const resolvedConfig = module.default as OxlintConfig | undefined;
 
 	/* v8 ignore if -- @preserve */
-	if (typeof resolvedConfig === 'object') {
+	if (typeof resolvedConfig === 'object' && resolvedConfig !== null) {
 		SUPPLEMENTAL_CONFIGS.push(resolvedConfig);
 	}
 }

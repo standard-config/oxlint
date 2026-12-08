@@ -4,7 +4,7 @@ beforeEach(() => {
 	vi.resetModules();
 });
 
-test('includes TypeScript overrides in `@standard-config/oxlint-react` when `@standard-config/oxlint` is available', async () => {
+test('enables `typescript/no-restricted-types` in the JSX override with core', async () => {
 	vi.doUnmock('@standard-config/utilities/includes-core-config');
 
 	const { configReactBase, configReactJSXFiles } =
@@ -17,7 +17,7 @@ test('includes TypeScript overrides in `@standard-config/oxlint-react` when `@st
 	);
 });
 
-test('excludes TypeScript overrides from `@standard-config/oxlint-react` when `@standard-config/oxlint` is unavailable', async () => {
+test('omits `typescript/no-restricted-types` from the JSX override without core', async () => {
 	vi.doMock('@standard-config/utilities/includes-core-config', () => ({
 		default: () => false,
 	}));

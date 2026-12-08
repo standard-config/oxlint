@@ -1,3 +1,4 @@
+import type { TestContext } from 'node:test';
 import type { RuleRegistry } from './inventory.ts';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
@@ -101,8 +102,18 @@ const writePackageFixture = (
 	}
 };
 
-const createInventoryFixture = (): string => {
-	const repositoryRoot = mkdtempSync(join(tmpdir(), 'audit-rules-'));
+const createTemporaryDirectory = (t: TestContext, prefix: string): string => {
+	const directory = mkdtempSync(join(tmpdir(), prefix));
+
+	t.after(() => {
+		rmSync(directory, { force: true, recursive: true });
+	});
+
+	return directory;
+};
+
+const createInventoryFixture = (t: TestContext): string => {
+	const repositoryRoot = createTemporaryDirectory(t, 'audit-rules-');
 
 	writePackageFixture(repositoryRoot, 'tracked', [
 		'config-tracked',
@@ -124,6 +135,29 @@ const assertRegistryFormatError = (
 		assert.equal(error.message, message);
 		return true;
 	});
+};
+
+const STYLISTIC_BASE_PATH = 'packages/example/src/config-base/index.ts';
+const STYLISTIC_OVERRIDE_PATH = 'packages/example/src/config-tests/index.ts';
+
+const createStylisticFixture = (
+	t: TestContext,
+	baseSource: string,
+	overrideSource: string
+): string => {
+	const root = createTemporaryDirectory(t, 'audit-stylistic-rules-');
+
+	writePackageFixture(
+		root,
+		'example',
+		['config-tests'],
+		'@standard-config/oxlint-stylistic'
+	);
+	writePackageFixture(root, 'oxlint-stylistic', []);
+	writeFileSync(join(root, STYLISTIC_BASE_PATH), baseSource);
+	writeFileSync(join(root, STYLISTIC_OVERRIDE_PATH), overrideSource);
+
+	return root;
 };
 
 type Result = { status: number | null; stderr: string; stdout: string };
@@ -175,13 +209,13 @@ void describe('inventory', { concurrency: true }, () => {
 	});
 
 	void test('rejects unknown arguments with status 2', async () => {
-		const result = await run([SCRIPT_PATH, '--bogus']);
+		const result = await run([SCRIPT_PATH, '--foo']);
 
 		assert.equal(result.status, 2);
 		assert.equal(result.stdout, '');
 		assert.equal(
 			result.stderr,
-			'Rule inventory failed: Unknown argument: --bogus\n'
+			'Rule inventory failed: Unknown argument: --foo\n'
 		);
 	});
 
@@ -251,54 +285,45 @@ void describe('inventory', { concurrency: true }, () => {
 		assert.equal(registry.totalRuleCount, 3);
 	});
 
-	void test('discovers installed rules without evaluating project config or requiring build outputs', async () => {
-		const repositoryRoot = createInventoryFixture();
+	void test('finds installed rules without running the project config or using build outputs', async (t) => {
+		const repositoryRoot = createInventoryFixture(t);
 
-		try {
-			const scriptPath = join(repositoryRoot, 'inventory.ts');
+		const scriptPath = join(repositoryRoot, 'inventory.ts');
 
-			writeFileSync(
-				join(
-					repositoryRoot,
-					'packages/tracked/src/config-base/index.ts'
-				),
-				"const config = { plugins: ['eslint', 'react'], rules: {} };\n"
-			);
-			copyFileSync(SCRIPT_PATH, scriptPath);
-			copyFileSync(
-				new URL('inventory.oxlintrc.json', import.meta.url),
-				join(repositoryRoot, 'inventory.oxlintrc.json')
-			);
-			symlinkSync(
-				fileURLToPath(
-					new URL('../../../../node_modules', import.meta.url)
-				),
-				join(repositoryRoot, 'node_modules'),
-				'junction'
-			);
-			writeFileSync(
-				join(repositoryRoot, 'pnpm-workspace.yaml'),
-				'packages: []\n'
-			);
-			writeFileSync(
-				join(repositoryRoot, 'oxlint.config.ts'),
-				'throw new Error("Project config must not execute");\n'
-			);
+		writeFileSync(
+			join(repositoryRoot, 'packages/tracked/src/config-base/index.ts'),
+			"const config = { plugins: ['eslint', 'react'], rules: {} };\n"
+		);
+		copyFileSync(SCRIPT_PATH, scriptPath);
+		copyFileSync(
+			new URL('inventory.oxlintrc.json', import.meta.url),
+			join(repositoryRoot, 'inventory.oxlintrc.json')
+		);
+		symlinkSync(
+			fileURLToPath(new URL('../../../../node_modules', import.meta.url)),
+			join(repositoryRoot, 'node_modules'),
+			'junction'
+		);
+		writeFileSync(
+			join(repositoryRoot, 'pnpm-workspace.yaml'),
+			'packages: []\n'
+		);
+		writeFileSync(
+			join(repositoryRoot, 'oxlint.config.ts'),
+			'throw new Error("Project config must not execute");\n'
+		);
 
-			const result = await run([scriptPath]);
+		const result = await run([scriptPath]);
 
-			assert.equal(result.stderr, '');
-			assert.equal(result.status, 1);
-			assert.match(
-				result.stdout,
-				/Registry: \d+ total, \d+ stable, \d+ nursery excluded/
-			);
-			assert.match(result.stdout, /@test\/tracked \(packages\/tracked\)/);
-			assert.match(result.stdout, /eslint\/eqeqeq/);
-			assert.match(result.stdout, /react\/jsx-key/);
-		} finally {
-			rmSync(repositoryRoot, { force: true, recursive: true });
-		}
+		assert.equal(result.stderr, '');
+		assert.equal(result.status, 1);
+		assert.match(
+			result.stdout,
+			/Registry: \d+ total, \d+ stable, \d+ nursery excluded/
+		);
+		assert.match(result.stdout, /@test\/tracked \(packages\/tracked\)/);
+		assert.match(result.stdout, /eslint\/eqeqeq/);
+		assert.match(result.stdout, /react\/jsx-key/);
 	});
 
 	void test('reads direct plugin entries alongside a conditional spread', () => {
@@ -376,6 +401,7 @@ void describe('inventory', { concurrency: true }, () => {
 			const override = { plugins: ['typescript'], rules: { 'typescript/b': 'warn' } };
 			const config = { ...base, ...override };
 		`);
+
 		assert.deepEqual(config, {
 			directPlugins: ['typescript'],
 			disabledRules: [],
@@ -395,6 +421,7 @@ void describe('inventory', { concurrency: true }, () => {
 				...(selected ? {} : { 'eslint/e': 'off' }),
 			} };
 		`);
+
 		assert.deepEqual(config.rules, [
 			'eslint/a',
 			'eslint/b',
@@ -411,6 +438,7 @@ void describe('inventory', { concurrency: true }, () => {
 				...(selected ? null : { 'eslint/b': 'off' }),
 			} };
 		`);
+
 		assert.deepEqual(config.disabledRules, ['eslint/a', 'eslint/b']);
 	});
 
@@ -420,7 +448,10 @@ void describe('inventory', { concurrency: true }, () => {
 				parseConfigSource(
 					"let plugins = ['eslint']; const config = { plugins };"
 				),
-			/Cannot read the plugins array/
+			{
+				message:
+					'Cannot read the plugins array. Use a local array literal.',
+			}
 		);
 	});
 
@@ -430,6 +461,7 @@ void describe('inventory', { concurrency: true }, () => {
 			selected = false;
 			const config = { rules: { 'eslint/no-debugger': selected ? 'warn' : 'off' } };
 		`);
+
 		assert.deepEqual(config.disabledRules, ['eslint/no-debugger']);
 	});
 
@@ -439,19 +471,25 @@ void describe('inventory', { concurrency: true }, () => {
 				parseConfigSource(
 					"const config = { rules: { [selected ? 'eslint/a' : 'eslint/b']: 'off' } };"
 				),
-			/Cannot determine property name/
+			{
+				message:
+					"Cannot determine property name `[selected ? 'eslint/a' : 'eslint/b']` in the static inventory.",
+			}
 		);
 		assert.throws(
 			() =>
 				parseConfigSource(
 					'const config = { rules: { ...getRules() } };'
 				),
-			/Cannot read `getRules\(\)` as a local object literal/
+			{
+				message:
+					'Cannot read `getRules()` as a local object literal for the static inventory.',
+			}
 		);
 	});
 
-	void test('reports bare and aliased IDs without crediting them toward coverage', () => {
-		const root = mkdtempSync(join(tmpdir(), 'audit-canonical-rules-'));
+	void test('reports bare and aliased IDs without crediting them toward coverage', (t) => {
+		const root = createTemporaryDirectory(t, 'audit-canonical-rules-');
 		const base = 'packages/example/src/config-base/index.ts';
 		const override = 'packages/example/src/config-tests/index.ts';
 		const registry: RuleRegistry = {
@@ -464,61 +502,59 @@ void describe('inventory', { concurrency: true }, () => {
 			totalRuleCount: 3,
 		};
 
-		try {
-			writePackageFixture(root, 'example', ['config-tests']);
-			writeFileSync(
-				join(root, base),
-				`const config = {
-				plugins: ['eslint', 'typescript'],
-				rules: {
-					'@typescript-eslint/array-type': 'warn',
-					'no-shadow': 'off',
-					'padding': 'warn',
-					'typescript/no-shadow': 'error',
-					'stylistic/no-shadow': 'error',
-				},
-			};`
-			);
-			writeFileSync(
-				join(root, override),
-				`const config = {
-				rules: {
-					'eslint/no-shadow': 'error',
-					...(selected ? { 'eslint-plugin-typescript/array-type': 'off' } : {}),
-					'typescript/array-type': 'warn',
-				},
-			};`
-			);
-			const report = buildInventory({
-				registry,
-				repositoryRoot: root,
-				version: '1.0.0',
-			});
-			const [entry] = report.packages;
-			assert.ok(entry);
-			assert.equal(report.hasErrors, true);
-			assert.equal(entry.configuredStableRuleCount, 0);
-			assert.deepEqual(entry.missingStableRules, [
-				'eslint/no-shadow',
-				'typescript/array-type',
-			]);
-			assert.deepEqual(entry.missingBaseRulesForOverrides, [
-				{ configPath: override, rule: 'eslint/no-shadow' },
-				{ configPath: override, rule: 'typescript/array-type' },
-			]);
-			assert.deepEqual(entry.unsupportedConfiguredRules, [
-				{ configPath: base, rule: '@typescript-eslint/array-type' },
-				{ configPath: base, rule: 'no-shadow' },
-				{ configPath: base, rule: 'padding' },
-				{ configPath: base, rule: 'typescript/no-shadow' },
-				{
-					configPath: override,
-					rule: 'eslint-plugin-typescript/array-type',
-				},
-			]);
-		} finally {
-			rmSync(root, { force: true, recursive: true });
-		}
+		writePackageFixture(root, 'example', ['config-tests']);
+		writeFileSync(
+			join(root, base),
+			`const config = {
+			plugins: ['eslint', 'typescript'],
+			rules: {
+				'@typescript-eslint/array-type': 'warn',
+				'no-shadow': 'off',
+				'padding': 'warn',
+				'typescript/no-shadow': 'error',
+				'stylistic/no-shadow': 'error',
+			},
+		};`
+		);
+		writeFileSync(
+			join(root, override),
+			`const config = {
+			rules: {
+				'eslint/no-shadow': 'error',
+				...(selected ? { 'eslint-plugin-typescript/array-type': 'off' } : {}),
+				'typescript/array-type': 'warn',
+			},
+		};`
+		);
+
+		const report = buildInventory({
+			registry,
+			repositoryRoot: root,
+			version: '1.0.0',
+		});
+		const [entry] = report.packages;
+
+		assert.ok(entry);
+		assert.equal(report.hasErrors, true);
+		assert.equal(entry.configuredStableRuleCount, 0);
+		assert.deepEqual(entry.missingStableRules, [
+			'eslint/no-shadow',
+			'typescript/array-type',
+		]);
+		assert.deepEqual(entry.missingBaseRulesForOverrides, [
+			{ configPath: override, rule: 'eslint/no-shadow' },
+			{ configPath: override, rule: 'typescript/array-type' },
+		]);
+		assert.deepEqual(entry.unsupportedConfiguredRules, [
+			{ configPath: base, rule: '@typescript-eslint/array-type' },
+			{ configPath: base, rule: 'no-shadow' },
+			{ configPath: base, rule: 'padding' },
+			{ configPath: base, rule: 'typescript/no-shadow' },
+			{
+				configPath: override,
+				rule: 'eslint-plugin-typescript/array-type',
+			},
+		]);
 	});
 
 	void test('derives the exact GitHub release URL', () => {
@@ -528,90 +564,116 @@ void describe('inventory', { concurrency: true }, () => {
 		);
 	});
 
-	void test('reports disabled borrowed rules in stylistic base and file overrides', () => {
-		const root = mkdtempSync(join(tmpdir(), 'audit-stylistic-rules-'));
-		const base = 'packages/example/src/config-base/index.ts';
-		const override = 'packages/example/src/config-tests/index.ts';
-
-		try {
-			writePackageFixture(
-				root,
-				'example',
-				['config-tests'],
-				'@standard-config/oxlint-stylistic'
-			);
-			writePackageFixture(root, 'oxlint-stylistic', []);
-			writeFileSync(
-				join(root, base),
-				`const config = {
+	void test('reports disabled borrowed rules in stylistic base and file overrides', (t) => {
+		const root = createStylisticFixture(
+			t,
+			`const config = {
 				plugins: ['eslint'],
 				rules: { 'eslint/no-broken': 'allow', 'stylistic/custom': 'off' },
-			};`
-			);
-			writeFileSync(
-				join(root, override),
-				`const config = {
-				rules: { 'eslint/no-broken': [0] },
-			};`
-			);
+			};`,
+			"const config = { rules: { 'eslint/no-broken': [0] } };"
+		);
 
-			const options = {
-				repositoryRoot: root,
-				registry: DISCOVERY_REGISTRY,
-				version: '1.0.0',
-			};
-			const report = buildInventory(options);
+		const report = buildInventory({
+			registry: DISCOVERY_REGISTRY,
+			repositoryRoot: root,
+			version: '1.0.0',
+		});
 
-			assert.equal(report.hasErrors, true);
-			assert.deepEqual(report.packages[0]?.ownedPlugins, []);
-			assert.deepEqual(report.packages[1]?.ownedPlugins, ['eslint']);
-			assert.deepEqual(report.packages[0]?.disabledBorrowedRules, [
-				{ configPath: base, rule: 'eslint/no-broken' },
-				{ configPath: override, rule: 'eslint/no-broken' },
-			]);
-
-			writeFileSync(
-				join(root, base),
-				`const config = {
-				plugins: ['eslint'],
-				rules: { 'stylistic/custom': 'off', '@typescript-eslint/custom/plugin-rule': 'off' },
-			};`
-			);
-			writeFileSync(
-				join(root, override),
-				`const config = {
-				rules: { 'eslint/no-broken': ['warn', { option: 'off' }] },
-			};`
-			);
-
-			assert.equal(buildInventory(options).hasErrors, false);
-
-			writeFileSync(
-				join(root, override),
-				"let severity = 'off'; const config = { rules: { 'eslint/no-broken': severity } };"
-			);
-			assert.throws(
-				() => buildInventory(options),
-				/Cannot determine the severity of borrowed rule `eslint\/no-broken`/
-			);
-
-			writeFileSync(
-				join(root, override),
-				'const config = { plugins: getPlugins() };'
-			);
-			assert.throws(
-				() => buildInventory(options),
-				(error: Error) =>
-					error.message.includes(override) &&
-					error.message.includes('Cannot read the plugins array')
-			);
-		} finally {
-			rmSync(root, { force: true, recursive: true });
-		}
+		assert.equal(report.hasErrors, true);
+		assert.deepEqual(report.packages[0]?.ownedPlugins, []);
+		assert.deepEqual(report.packages[1]?.ownedPlugins, ['eslint']);
+		assert.deepEqual(report.packages[0]?.disabledBorrowedRules, [
+			{ configPath: STYLISTIC_BASE_PATH, rule: 'eslint/no-broken' },
+			{ configPath: STYLISTIC_OVERRIDE_PATH, rule: 'eslint/no-broken' },
+		]);
 	});
 
-	void test('limits React’s borrowed rule exception to its JSX and test-file overrides', () => {
-		const root = mkdtempSync(join(tmpdir(), 'audit-react-rules-'));
+	void test('doesn’t treat `off` in borrowed rule options as disabling the rule', (t) => {
+		const root = createStylisticFixture(
+			t,
+			"const config = { plugins: ['eslint'] };",
+			"const config = { rules: { 'eslint/no-broken': ['warn', { option: 'off' }] } };"
+		);
+
+		const report = buildInventory({
+			registry: DISCOVERY_REGISTRY,
+			repositoryRoot: root,
+			version: '1.0.0',
+		});
+
+		assert.equal(report.hasErrors, false);
+	});
+
+	void test('ignores disabled rules from scoped JS plugins in stylistic configs', (t) => {
+		const root = createStylisticFixture(
+			t,
+			"const config = { plugins: ['eslint'], rules: { '@typescript-eslint/custom/plugin-rule': 'off' } };",
+			'const config = { rules: {} };'
+		);
+
+		const report = buildInventory({
+			registry: {
+				categoryCounts: { Correctness: 2 },
+				rules: [
+					...DISCOVERY_REGISTRY.rules,
+					{
+						category: 'Correctness',
+						name: 'no-explicit-any',
+						source: 'typescript',
+					},
+				],
+				totalRuleCount: 2,
+			},
+			repositoryRoot: root,
+			version: '1.0.0',
+		});
+
+		assert.equal(report.hasErrors, false);
+	});
+
+	void test('rejects a borrowed rule whose severity can’t be determined', (t) => {
+		const root = createStylisticFixture(
+			t,
+			"const config = { plugins: ['eslint'] };",
+			"let severity = 'off'; const config = { rules: { 'eslint/no-broken': severity } };"
+		);
+
+		assert.throws(
+			() =>
+				buildInventory({
+					registry: DISCOVERY_REGISTRY,
+					repositoryRoot: root,
+					version: '1.0.0',
+				}),
+			{
+				message: `Cannot determine the severity of borrowed rule \`eslint/no-broken\` in ${STYLISTIC_OVERRIDE_PATH}.`,
+			}
+		);
+	});
+
+	void test('reports the repository-relative config path when `plugins` is a function call', (t) => {
+		const root = createStylisticFixture(
+			t,
+			"const config = { plugins: ['eslint'] };",
+			'const config = { plugins: getPlugins() };'
+		);
+
+		assert.throws(
+			() =>
+				buildInventory({
+					registry: DISCOVERY_REGISTRY,
+					repositoryRoot: root,
+					version: '1.0.0',
+				}),
+			{
+				message: `${STYLISTIC_OVERRIDE_PATH}: Cannot read the plugins array. Use a local array literal.`,
+			}
+		);
+	});
+
+	void test('limits React’s borrowed rule exception to its JSX and test-file overrides', (t) => {
+		const root = createTemporaryDirectory(t, 'audit-react-rules-');
 		const restricted = 'typescript/no-restricted-types';
 		const base = 'packages/react/src/config-base/index.ts';
 		const jsx = 'packages/react/src/config-jsx-files/index.ts';
@@ -634,69 +696,69 @@ void describe('inventory', { concurrency: true }, () => {
 			version: '1.0.0',
 		};
 
-		try {
-			writePackageFixture(
-				root,
-				'react',
-				['config-jsx-files', 'config-other', 'config-test-files'],
-				'@standard-config/oxlint-react'
-			);
-			writeFileSync(
-				join(root, base),
-				"const config = { plugins: [...['typescript']] };"
-			);
-			writeFileSync(
-				join(root, jsx),
-				`const config = { rules: { ...(hasCore() ? { '${restricted}': ['error', {}] } : {}) } };`
-			);
-			writeFileSync(
-				join(root, tests),
-				`const config = { rules: { '${restricted}': 'off' } };`
-			);
-			writeFileSync(join(root, other), 'const config = { rules: {} };');
-			assert.equal(buildInventory(options).hasErrors, false);
+		writePackageFixture(
+			root,
+			'react',
+			['config-jsx-files', 'config-other', 'config-test-files'],
+			'@standard-config/oxlint-react'
+		);
+		writeFileSync(
+			join(root, base),
+			"const config = { plugins: [...['typescript']] };"
+		);
+		writeFileSync(
+			join(root, jsx),
+			`const config = { rules: { ...(hasCore() ? { '${restricted}': ['error', {}] } : {}) } };`
+		);
+		writeFileSync(
+			join(root, tests),
+			`const config = { rules: { '${restricted}': 'off' } };`
+		);
+		writeFileSync(join(root, other), 'const config = { rules: {} };');
 
-			writeFileSync(
-				join(root, base),
-				`const config = { rules: { '${restricted}': 'error' } };`
-			);
-			writeFileSync(
-				join(root, jsx),
-				`const config = { rules: { '${restricted}': 'error', '@typescript-eslint/no-restricted-types': 'off', 'eslint/no-broken': 'warn' } };`
-			);
-			writeFileSync(
-				join(root, other),
-				`const config = { rules: { '${restricted}': 'warn' } };`
-			);
-			const report = buildInventory(options);
+		assert.equal(buildInventory(options).hasErrors, false);
 
-			assert.equal(report.hasErrors, true);
-			assert.deepEqual(report.packages[0]?.unsupportedConfiguredRules, [
-				{
-					configPath: jsx,
-					rule: '@typescript-eslint/no-restricted-types',
-				},
-			]);
-			assert.deepEqual(report.packages[0]?.unexpectedBorrowedRules, [
-				{ configPath: base, rule: restricted },
-				{ configPath: jsx, rule: 'eslint/no-broken' },
-				{ configPath: other, rule: restricted },
-			]);
+		writeFileSync(
+			join(root, base),
+			`const config = { rules: { '${restricted}': 'error' } };`
+		);
+		writeFileSync(
+			join(root, jsx),
+			`const config = { rules: { '${restricted}': 'error', '@typescript-eslint/no-restricted-types': 'off', 'eslint/no-broken': 'warn' } };`
+		);
+		writeFileSync(
+			join(root, other),
+			`const config = { rules: { '${restricted}': 'warn' } };`
+		);
 
-			writeFileSync(
-				join(root, 'packages/react/package.json'),
-				JSON.stringify({ name: '@test/other' })
-			);
-			const [foreign] = buildInventory(options).packages;
-			assert.ok(
-				foreign?.unexpectedBorrowedRules.some(
-					({ configPath, rule }) =>
-						configPath === tests && rule === restricted
-				)
-			);
-		} finally {
-			rmSync(root, { force: true, recursive: true });
-		}
+		const report = buildInventory(options);
+
+		assert.equal(report.hasErrors, true);
+		assert.deepEqual(report.packages[0]?.unsupportedConfiguredRules, [
+			{
+				configPath: jsx,
+				rule: '@typescript-eslint/no-restricted-types',
+			},
+		]);
+		assert.deepEqual(report.packages[0]?.unexpectedBorrowedRules, [
+			{ configPath: base, rule: restricted },
+			{ configPath: jsx, rule: 'eslint/no-broken' },
+			{ configPath: other, rule: restricted },
+		]);
+
+		writeFileSync(
+			join(root, 'packages/react/package.json'),
+			JSON.stringify({ name: '@test/other' })
+		);
+
+		const [foreign] = buildInventory(options).packages;
+
+		assert.deepEqual(
+			foreign?.unexpectedBorrowedRules.filter(
+				({ configPath }) => configPath === tests
+			),
+			[{ configPath: tests, rule: restricted }]
+		);
 	});
 
 	void test('fetches release Markdown from the GitHub API without decoding HTML entities', async () => {
@@ -788,139 +850,114 @@ void describe('inventory', { concurrency: true }, () => {
 		);
 	});
 
-	void test('includes successful release notes in the JSON envelope', async () => {
-		const params = [SCRIPT_PATH, '--json', '--tracked-only'];
-		const releaseNotes = {
-			body: '# Oxlint\n',
-			url: 'https://github.com/oxc-project/oxc/releases/tag/oxlint_v1.85.0',
-		};
-		const preload = `globalThis.fetch = () => Promise.resolve(Response.json(${JSON.stringify(
-			{
-				body: releaseNotes.body,
-				html_url: releaseNotes.url,
-			}
-		)}));`;
-		const [baseline, result] = await Promise.all([
-			run(params),
-			run([
-				'--import',
-				`data:text/javascript,${encodeURIComponent(preload)}`,
-				...params,
-				'--release-notes',
-			]),
-		]);
-
-		assert.notEqual(baseline.status, null);
-		assert.equal(result.status, baseline.status);
-
-		const baselineOutput: unknown = JSON.parse(baseline.stdout);
-
-		assert.ok(
-			typeof baselineOutput === 'object' && baselineOutput !== null
-		);
-		assert.deepEqual(Object.keys(baselineOutput), ['report']);
-		assert.deepEqual(JSON.parse(result.stdout) as unknown, {
-			...baselineOutput,
-			releaseNotes,
-		});
-	});
-
-	void test('preserves the inventory report and exit status when the release API fails', async () => {
-		const params = [SCRIPT_PATH, '--json', '--tracked-only'];
-		const preload =
-			"globalThis.fetch = () => Promise.resolve(new Response(null, { status: 403, statusText: 'Forbidden' }));";
-		const [baseline, result] = await Promise.all([
-			run(params),
-			run([
-				'--import',
-				`data:text/javascript,${encodeURIComponent(preload)}`,
-				...params,
-				'--release-notes',
-			]),
-		]);
-
-		assert.notEqual(baseline.status, null);
-		assert.equal(result.status, baseline.status);
-
-		const baselineOutput: unknown = JSON.parse(baseline.stdout);
-
-		assert.ok(
-			typeof baselineOutput === 'object' && baselineOutput !== null
-		);
-		assert.deepEqual(Object.keys(baselineOutput), ['report']);
-		assert.deepEqual(JSON.parse(result.stdout) as unknown, {
-			...baselineOutput,
-			releaseNotesError:
-				'Release note request failed with 403 Forbidden.',
-		});
-	});
-
-	void test('limits the inventory to tracked packages and overrides', () => {
-		const repositoryRoot = createInventoryFixture();
-
-		try {
-			const report = buildInventory({
-				registry: DISCOVERY_REGISTRY,
-				repositoryRoot,
-				trackedPaths: new Set([
-					'packages/tracked/package.json',
-					'packages/tracked/src/config-base/index.ts',
-					'packages/tracked/src/config-tracked/index.ts',
-				]),
-				version: '1.0.0',
-			});
-
-			assert.deepEqual(
-				report.packages.map(({ packageName }) => packageName),
-				['@test/tracked']
-			);
-
-			const [trackedPackage] = report.packages;
-
-			assert.ok(trackedPackage);
-			assert.deepEqual(trackedPackage.unsupportedConfiguredRules, [
-				{
-					configPath: 'packages/tracked/src/config-tracked/index.ts',
-					rule: 'eslint/config-tracked',
+	for (const { expectedFields, preload, title } of [
+		{
+			expectedFields: {
+				releaseNotes: {
+					body: '# Oxlint\n',
+					url: 'https://github.com/oxc-project/oxc/releases/tag/oxlint_v1.85.0',
 				},
+			},
+			preload:
+				"globalThis.fetch = () => Promise.resolve(Response.json({ body: '# Oxlint\\n', html_url: 'https://github.com/oxc-project/oxc/releases/tag/oxlint_v1.85.0' }));",
+			title: 'includes successful release notes in the JSON envelope',
+		},
+		{
+			expectedFields: {
+				releaseNotesError:
+					'Release note request failed with 403 Forbidden.',
+			},
+			preload:
+				"globalThis.fetch = () => Promise.resolve(new Response(null, { status: 403, statusText: 'Forbidden' }));",
+			title: 'preserves the inventory report and exit status when the release API fails',
+		},
+	]) {
+		void test(title, async () => {
+			const params = [SCRIPT_PATH, '--json', '--tracked-only'];
+			const [baseline, result] = await Promise.all([
+				run(params),
+				run([
+					'--import',
+					`data:text/javascript,${encodeURIComponent(preload)}`,
+					...params,
+					'--release-notes',
+				]),
 			]);
-		} finally {
-			rmSync(repositoryRoot, { force: true, recursive: true });
-		}
+
+			assert.notEqual(baseline.status, null);
+			assert.equal(result.status, baseline.status);
+
+			const baselineOutput: unknown = JSON.parse(baseline.stdout);
+
+			assert.ok(
+				typeof baselineOutput === 'object' && baselineOutput !== null
+			);
+			assert.deepEqual(Object.keys(baselineOutput), ['report']);
+			assert.deepEqual(JSON.parse(result.stdout) as unknown, {
+				...baselineOutput,
+				...expectedFields,
+			});
+		});
+	}
+
+	void test('limits the inventory to tracked packages and overrides', (t) => {
+		const repositoryRoot = createInventoryFixture(t);
+
+		const report = buildInventory({
+			registry: DISCOVERY_REGISTRY,
+			repositoryRoot,
+			trackedPaths: new Set([
+				'packages/tracked/package.json',
+				'packages/tracked/src/config-base/index.ts',
+				'packages/tracked/src/config-tracked/index.ts',
+			]),
+			version: '1.0.0',
+		});
+
+		assert.deepEqual(
+			report.packages.map(({ packageName }) => packageName),
+			['@test/tracked']
+		);
+
+		const [trackedPackage] = report.packages;
+
+		assert.ok(trackedPackage);
+		assert.deepEqual(trackedPackage.unsupportedConfiguredRules, [
+			{
+				configPath: 'packages/tracked/src/config-tracked/index.ts',
+				rule: 'eslint/config-tracked',
+			},
+		]);
 	});
 
-	void test('discovers packages and overrides from the filesystem by default', () => {
-		const repositoryRoot = createInventoryFixture();
+	void test('discovers packages and overrides from the filesystem by default', (t) => {
+		const repositoryRoot = createInventoryFixture(t);
 
-		try {
-			const report = buildInventory({
-				registry: DISCOVERY_REGISTRY,
-				repositoryRoot,
-				version: '1.0.0',
-			});
+		const report = buildInventory({
+			registry: DISCOVERY_REGISTRY,
+			repositoryRoot,
+			version: '1.0.0',
+		});
 
-			assert.deepEqual(
-				report.packages.map(({ packageName }) => packageName),
-				['@test/tracked', '@test/untracked']
-			);
+		assert.deepEqual(
+			report.packages.map(({ packageName }) => packageName),
+			['@test/tracked', '@test/untracked']
+		);
 
-			const trackedPackage = report.packages.find(
-				({ packageName }) => packageName === '@test/tracked'
-			);
+		const trackedPackage = report.packages.find(
+			({ packageName }) => packageName === '@test/tracked'
+		);
 
-			assert.ok(trackedPackage);
-			assert.deepEqual(
-				trackedPackage.unsupportedConfiguredRules.map(
-					({ configPath }) => configPath
-				),
-				[
-					'packages/tracked/src/config-tracked/index.ts',
-					'packages/tracked/src/config-untracked/index.ts',
-				]
-			);
-		} finally {
-			rmSync(repositoryRoot, { force: true, recursive: true });
-		}
+		assert.ok(trackedPackage);
+		assert.deepEqual(
+			trackedPackage.unsupportedConfiguredRules.map(
+				({ configPath }) => configPath
+			),
+			[
+				'packages/tracked/src/config-tracked/index.ts',
+				'packages/tracked/src/config-untracked/index.ts',
+			]
+		);
 	});
 
 	void test('resolves NUL-delimited tracked paths through Git on `PATH`', () => {
@@ -958,18 +995,10 @@ void describe('inventory', { concurrency: true }, () => {
 			stdout: '',
 		}));
 
-		assert.throws(
-			() => resolveTrackedPaths('/repository', execute),
-			(error: unknown) => {
-				assert.ok(error instanceof Error);
-				assert.match(
-					error.message,
-					/Could not resolve tracked package paths with `git ls-files -z -- packages`\./
-				);
-				assert.match(error.message, /valid Git checkout/);
-				return true;
-			}
-		);
+		assert.throws(() => resolveTrackedPaths('/repository', execute), {
+			message:
+				'Could not resolve tracked package paths with `git ls-files -z -- packages`. Git exited with status 128:\nfatal: not a git repository\nRun the inventory from a valid Git checkout and retry.',
+		});
 		assert.equal(execute.mock.callCount(), 1);
 	});
 });

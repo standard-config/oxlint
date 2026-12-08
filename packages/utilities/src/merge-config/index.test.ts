@@ -10,7 +10,7 @@ test('merges two empty configs', () => {
 	expect(mergeConfig({}, {})).toStrictEqual({});
 });
 
-test('merges two valid configs', () => {
+test('combines arrays and rules from both configs', () => {
 	const result = mergeConfig(
 		{
 			ignorePatterns: ['coverage/**'],
@@ -129,16 +129,14 @@ test('replaces values when only one config uses an array', () => {
 });
 
 test('throws a `TypeError` when a config is missing', () => {
-	/* @ts-expect-error */
-	expect(() => mergeConfig()).toThrowErrorMatchingInlineSnapshot(
+	expect(() =>
+		mergeConfig(undefined as never, undefined as never)
+	).toThrowErrorMatchingInlineSnapshot(
 		`[TypeError: [standard-config] Expected the config to be an object]`
 	);
 
-	/* @ts-expect-error */
-	expect(() => mergeConfig({})).toThrow(TypeError);
-
-	/* @ts-expect-error */
-	expect(() => mergeConfig(undefined, {})).toThrow(TypeError);
+	expect(() => mergeConfig({}, undefined as never)).toThrow(TypeError);
+	expect(() => mergeConfig(undefined as never, {})).toThrow(TypeError);
 });
 
 test('removes config properties set to `null` or `undefined`', () => {

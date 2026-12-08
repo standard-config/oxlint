@@ -874,15 +874,23 @@ export const resolveRuleRegistry = (
 	execute: RunOxlint = runOxlint
 ): RuleRegistry => parseRuleRegistry(execute(['--rules', '--format=default']));
 
-// Include the config path in diagnostics when parsing fails.
-const readConfigSource = (configPath: string): ConfigSource => {
+// Prefix config parse errors with the path relative to the repository root.
+const readConfigSource = (
+	repositoryRoot: string,
+	configPath: string
+): ConfigSource => {
 	const source = readFileSync(configPath, 'utf8');
 
 	try {
 		return parseConfigSource(source, configPath);
 	} catch (error) {
 		const message = error instanceof Error ? error.message : String(error);
-		throw new Error(`${configPath}: ${message}`, { cause: error });
+		const relativeConfigPath = getRepositoryRelativePath(
+			repositoryRoot,
+			configPath
+		);
+
+		throw new Error(`${relativeConfigPath}: ${message}`, { cause: error });
 	}
 };
 
@@ -1060,7 +1068,7 @@ export const buildInventory = ({
 		packageJsonPath,
 		packagePath,
 	} of discoverPackageFiles(repositoryRoot, trackedPaths)) {
-		const baseConfig = readConfigSource(baseConfigPath);
+		const baseConfig = readConfigSource(repositoryRoot, baseConfigPath);
 		const packageName = readPackageName(packageJsonPath);
 		const isStylistic = packageName === '@standard-config/oxlint-stylistic';
 		const ownedPlugins = isStylistic ? [] : baseConfig.directPlugins;
@@ -1082,7 +1090,7 @@ export const buildInventory = ({
 			const config =
 				configPath === baseConfigPath
 					? baseConfig
-					: readConfigSource(configPath);
+					: readConfigSource(repositoryRoot, configPath);
 
 			const relativeConfigPath = getRepositoryRelativePath(
 				repositoryRoot,

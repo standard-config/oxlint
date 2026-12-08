@@ -2,14 +2,12 @@ import { isAbsolute } from 'node:path';
 import { expect, test } from 'vite-plus/test';
 import resolvePlugin from './index.ts';
 
-const PLUGINS = [
+test.each([
 	['@eslint-react/eslint-plugin', 'react-x'],
 	['@stylistic/eslint-plugin', 'stylistic'],
 	['eslint-plugin-perfectionist', 'perfectionist'],
 	['eslint-plugin-react-you-might-not-need-an-effect', 'react-effect'],
-] as const;
-
-test.each(PLUGINS)('resolves `%s`', (plugin, name) => {
+] as const)('resolves `%s`', (plugin, name) => {
 	const result = resolvePlugin(name, plugin);
 
 	expect(result).toStrictEqual({

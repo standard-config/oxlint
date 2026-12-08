@@ -148,7 +148,7 @@ test('keeps one copy of each override when the caller passes a composed config',
 	expect(defineConfig(disabled)).toStrictEqual(disabled);
 });
 
-test('keeps a disabled rule in overrides from a composed config', () => {
+test('keeps a composed override’s warning when the rule is disabled at the top level', () => {
 	const rule = 'vitest/no-focused-tests';
 	const composedConfig = defineConfig();
 

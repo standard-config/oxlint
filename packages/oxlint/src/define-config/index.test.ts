@@ -1,4 +1,5 @@
 import '@standard-config/utilities/mocks/resolve-plugin';
+import type { DummyRuleMap, OxlintOverride } from 'oxlint';
 import { expect, onTestFinished, test, vi } from 'vite-plus/test';
 import defineConfig from './index.ts';
 
@@ -64,4 +65,137 @@ test('gives later configs precedence over earlier ones', () => {
 		['rules', 'unicorn/no-useless-undefined'],
 		'error'
 	);
+});
+
+test.each<[string, NonNullable<DummyRuleMap['vitest/consistent-each-for']>]>([
+	['`0`', 0],
+	['`allow`', 'allow'],
+	['`off`', 'off'],
+	['an array starting with `off`', ['off', { test: 'each' }]],
+])('removes a rule set to %s from package overrides', (_, setting) => {
+	const rule = 'vitest/consistent-each-for';
+
+	expect(defineConfig().overrides).toContainEqual(
+		expect.objectContaining({
+			rules: expect.objectContaining({ [rule]: expect.anything() }),
+		})
+	);
+
+	const config = defineConfig({ rules: { [rule]: setting } });
+
+	expect(config.rules?.[rule]).toStrictEqual(setting);
+	expect(
+		config.overrides?.filter((override) => rule in (override.rules ?? {}))
+	).toStrictEqual([]);
+});
+
+test('preserves caller overrides that enable a disabled rule', () => {
+	const rule = 'vitest/no-focused-tests';
+	const override: OxlintOverride = {
+		files: ['**/ci/*.test.ts'],
+		rules: { [rule]: 'error' },
+	};
+
+	expect(defineConfig().overrides).toContainEqual(
+		expect.objectContaining({
+			rules: expect.objectContaining({ [rule]: 'warn' }),
+		})
+	);
+
+	const config = defineConfig(
+		{ overrides: [{ files: ['**/*.cjs'], env: { node: true } }, override] },
+		{ rules: { [rule]: 'off' } }
+	);
+
+	expect(
+		config.overrides?.filter((entry) => rule in (entry.rules ?? {}))
+	).toStrictEqual([override]);
+});
+
+test('preserves package overrides when a later config enables the rule', () => {
+	const rule = 'vitest/no-focused-tests';
+
+	expect(defineConfig().overrides).toContainEqual(
+		expect.objectContaining({
+			rules: expect.objectContaining({ [rule]: 'warn' }),
+		})
+	);
+
+	const config = defineConfig(
+		{ rules: { [rule]: 'off' } },
+		{ rules: { [rule]: 'error' } }
+	);
+
+	expect(config.overrides).toStrictEqual(defineConfig().overrides);
+});
+
+test('keeps one copy of each override when the caller passes a composed config', () => {
+	const config = defineConfig();
+
+	expect(config.overrides).toContainEqual(
+		expect.objectContaining({
+			rules: expect.objectContaining({
+				'vitest/no-focused-tests': 'warn',
+			}),
+		})
+	);
+
+	const disabled = defineConfig({
+		rules: { 'vitest/no-focused-tests': 'off' },
+	});
+
+	expect(defineConfig(config)).toStrictEqual(config);
+	expect(defineConfig(disabled)).toStrictEqual(disabled);
+});
+
+test('keeps a disabled rule in overrides from a composed config', () => {
+	const rule = 'vitest/no-focused-tests';
+	const composedConfig = defineConfig();
+
+	expect(composedConfig.overrides).toContainEqual(
+		expect.objectContaining({
+			rules: expect.objectContaining({ [rule]: 'warn' }),
+		})
+	);
+
+	const config = defineConfig(composedConfig, { rules: { [rule]: 'off' } });
+
+	expect(config.rules?.[rule]).toBe('off');
+	expect(config.overrides).toStrictEqual(composedConfig.overrides);
+});
+
+test('preserves package overrides when a later config clears the rules', () => {
+	expect(defineConfig().overrides).toContainEqual(
+		expect.objectContaining({
+			rules: expect.objectContaining({
+				'vitest/no-focused-tests': 'warn',
+			}),
+		})
+	);
+
+	const config = defineConfig(
+		{ rules: { 'vitest/no-focused-tests': 'off' } },
+		{ rules: undefined }
+	);
+
+	expect(config.rules).toBeUndefined();
+	expect(config.overrides).toStrictEqual(defineConfig().overrides);
+});
+
+test('keeps a rule disabled when a package clears inherited overrides', async () => {
+	vi.resetModules();
+	vi.doMock(import('@standard-config/oxlint-stylistic'), () => ({
+		default: { overrides: undefined },
+	}));
+	onTestFinished(() => {
+		vi.doUnmock('@standard-config/oxlint-stylistic');
+	});
+
+	const { default: defineIsolatedConfig } = await import('./index.ts');
+	const config = defineIsolatedConfig({
+		rules: { 'vitest/no-focused-tests': 'off' },
+	});
+
+	expect(config).not.toHaveProperty('overrides');
+	expect(config.rules?.['vitest/no-focused-tests']).toBe('off');
 });

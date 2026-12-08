@@ -10,6 +10,10 @@ Declaring a supplemental plugin makes individual rules available without transfe
 
 When used with core, the [**React override**](../AGENTS.md#rule-configuration) permits the `null` type in JSX files while retaining core’s other type restrictions. The later test-file override restores core’s `off` setting for JSX files that also match the test glob.
 
+### Override Precedence in Composed Configs
+
+When `defineConfig` receives the result of an earlier call, it treats the package overrides in that result as caller-supplied. If the earlier config sets `vitest/no-focused-tests` to `warn` for test files, a top-level `off` for that rule in the outer call leaves the warning in effect. A caller can write an override identical to a package override, so removing the rule from every matching override could erase a deliberate exception.
+
 ### Standalone Supplemental Configs
 
 JavaScript and TypeScript configs can use either supplemental config on its own by re-exporting its default config or passing it to Oxlint’s `extends`. The following behaviors are accepted for standalone use.

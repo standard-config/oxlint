@@ -81,6 +81,44 @@ test('resolves all available supplemental configs by default', async () => {
 	expect(config).toMatchSnapshot();
 });
 
+test('removes disabled rules from core and supplemental overrides', async () => {
+	vi.doUnmock('@standard-config/oxlint-react');
+	vi.doUnmock('@standard-config/oxlint-stylistic');
+
+	const { defineConfig } = await import('@standard-config/oxlint');
+	const rules = {
+		'perfectionist/sort-jsx-props': 'off',
+		'typescript/no-restricted-types': 'off',
+	} as const;
+	const defaultOverrides = defineConfig().overrides;
+
+	expect(defaultOverrides).toContainEqual(
+		expect.objectContaining({
+			rules: expect.objectContaining({
+				'perfectionist/sort-jsx-props': expect.anything(),
+			}),
+		})
+	);
+	expect(defaultOverrides).toContainEqual(
+		expect.objectContaining({
+			rules: expect.objectContaining({
+				'typescript/no-restricted-types': expect.anything(),
+			}),
+		})
+	);
+
+	const expectedOverrides = structuredClone(defaultOverrides);
+
+	for (const override of expectedOverrides ?? []) {
+		delete override.rules?.['perfectionist/sort-jsx-props'];
+		delete override.rules?.['typescript/no-restricted-types'];
+	}
+
+	const config = defineConfig({ rules });
+
+	expect(config.overrides).toStrictEqual(expectedOverrides);
+});
+
 test('propagates errors from loading an installed supplemental config', async () => {
 	const error = new Error('foo');
 

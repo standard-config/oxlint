@@ -1,6 +1,11 @@
 # Project Documentation
 
-This document records constraints, durable facts, maintenance decisions, and rationale that are not obvious from source and configuration. `AGENTS.md` remains authoritative for agent instructions.
+See [`AGENTS.md`](../AGENTS.md) for project instructions.
+
+## Accepted Limitations
+
+- When a [composed config](#override-precedence-in-composed-configs) is passed back to `defineConfig`, an inner file override can keep a rule enabled after the outer config turns it off at the top level.
+- [Standalone supplemental configs](#standalone-supplemental-configs) can enable additional default warnings. The React config also enforces core’s JSX type restrictions when it can resolve core locally.
 
 ## Architecture
 
@@ -31,6 +36,8 @@ JavaScript and TypeScript configs can use either supplemental config on its own 
 ### Node.js Engine Range
 
 The root `engines.node` range intentionally declares the minimum supported Node.js major without mirroring narrower patch-level constraints from individual tools. pnpm and the invoked tools are expected to report when the installed Node.js release does not satisfy a tool’s more specific engine range.
+
+The root `package.json` sets a newer Node.js minimum for development than the published configs set for consumers. The consumer minimum also applies to the [bundled utilities](#utilities-dependency-direction). The [**Node.js compatibility**](../AGENTS.md#compatibility) rule prevents the development runtime from becoming an accidental consumer requirement.
 
 ### Oxlint Version Support
 

@@ -33,12 +33,6 @@ JavaScript and TypeScript configs can use either supplemental config on its own 
 
 ## Compatibility
 
-### Node.js Engine Range
-
-The root `engines.node` range intentionally declares the minimum supported Node.js major without mirroring narrower patch-level constraints from individual tools. pnpm and the invoked tools are expected to report when the installed Node.js release does not satisfy a tool’s more specific engine range.
-
-The root `package.json` sets a newer Node.js minimum for development than the published configs set for consumers. The consumer minimum also applies to the [bundled utilities](#utilities-dependency-direction). The [**Node.js compatibility**](../AGENTS.md#compatibility) rule prevents the development runtime from becoming an accidental consumer requirement.
-
 ### Oxlint Version Support
 
 The [**Oxlint compatibility**](../AGENTS.md#rule-configuration) requirement accounts for enabled and disabled core rules because Oxlint must recognize every configured rule name. Its `^1.53.0` baseline for packages without core rules marks the release where `jsPlugins` support advanced from experimental to alpha.

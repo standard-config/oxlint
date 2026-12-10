@@ -9,6 +9,5 @@ export default defineConfig({
 		entry: 'src/index.ts',
 		failOnWarn: true,
 		publint: true,
-		workspace: true,
 	},
 });

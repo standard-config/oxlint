@@ -14,7 +14,7 @@
 
 ## Compatibility
 
-- **Node.js compatibility:** Keep the code each published package ships, including bundled code, compatible with the Node.js range in that package’s `package.json`. See the [engine range rationale](.agents/PROJECT.md#nodejs-engine-range).
+- **Node.js compatibility:** Keep the code each published package ships, including bundled code, compatible with the Node.js range in that package’s `package.json`.
 
 ## Rule Configuration
 

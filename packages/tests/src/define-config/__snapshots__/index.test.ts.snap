@@ -60,6 +60,13 @@ exports[`resolves \`@standard-config/oxlint-react\` when it’s available 1`] = 
         "promise/no-return-wrap": "off",
         "promise/prefer-await-to-then": "off",
         "typescript/ban-ts-comment": "off",
+        "typescript/consistent-type-assertions": [
+          "error",
+          {
+            "arrayLiteralTypeAssertions": "allow",
+            "assertionStyle": "as",
+          },
+        ],
         "typescript/explicit-module-boundary-types": "off",
         "typescript/no-array-delete": "off",
         "typescript/no-base-to-string": "off",
@@ -863,6 +870,7 @@ exports[`resolves \`@standard-config/oxlint-react\` when it’s available 1`] = 
     "typescript/consistent-type-assertions": [
       "error",
       {
+        "arrayLiteralTypeAssertions": "never",
         "assertionStyle": "as",
       },
     ],
@@ -1368,6 +1376,13 @@ exports[`resolves \`@standard-config/oxlint-stylistic\` when it’s available 1`
         "promise/no-return-wrap": "off",
         "promise/prefer-await-to-then": "off",
         "typescript/ban-ts-comment": "off",
+        "typescript/consistent-type-assertions": [
+          "error",
+          {
+            "arrayLiteralTypeAssertions": "allow",
+            "assertionStyle": "as",
+          },
+        ],
         "typescript/explicit-module-boundary-types": "off",
         "typescript/no-array-delete": "off",
         "typescript/no-base-to-string": "off",
@@ -2332,6 +2347,7 @@ exports[`resolves \`@standard-config/oxlint-stylistic\` when it’s available 1`
     "typescript/consistent-type-assertions": [
       "error",
       {
+        "arrayLiteralTypeAssertions": "never",
         "assertionStyle": "as",
       },
     ],
@@ -2845,6 +2861,13 @@ exports[`resolves all available supplemental configs by default 1`] = `
         "promise/no-return-wrap": "off",
         "promise/prefer-await-to-then": "off",
         "typescript/ban-ts-comment": "off",
+        "typescript/consistent-type-assertions": [
+          "error",
+          {
+            "arrayLiteralTypeAssertions": "allow",
+            "assertionStyle": "as",
+          },
+        ],
         "typescript/explicit-module-boundary-types": "off",
         "typescript/no-array-delete": "off",
         "typescript/no-base-to-string": "off",
@@ -4076,6 +4099,7 @@ exports[`resolves all available supplemental configs by default 1`] = `
     "typescript/consistent-type-assertions": [
       "error",
       {
+        "arrayLiteralTypeAssertions": "never",
         "assertionStyle": "as",
       },
     ],

@@ -348,7 +348,7 @@ const config: OxlintConfigCoreBaseEntry = {
 		'typescript/consistent-return': 'off',
 		'typescript/consistent-type-assertions': [
 			'error',
-			{ assertionStyle: 'as' },
+			{ arrayLiteralTypeAssertions: 'never', assertionStyle: 'as' },
 		],
 		'typescript/consistent-type-definitions': ['error', 'type'],
 		'typescript/consistent-type-exports': 'error',

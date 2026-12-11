@@ -22,6 +22,10 @@ const config: OxlintConfigOverrideEntry = {
 		'promise/no-return-wrap': 'off',
 		'promise/prefer-await-to-then': 'off',
 		'typescript/ban-ts-comment': 'off',
+		'typescript/consistent-type-assertions': [
+			'error',
+			{ arrayLiteralTypeAssertions: 'allow', assertionStyle: 'as' },
+		],
 		'typescript/explicit-module-boundary-types': 'off',
 		'typescript/no-array-delete': 'off',
 		'typescript/no-base-to-string': 'off',

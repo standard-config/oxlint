@@ -433,6 +433,7 @@ exports[`is a valid Oxlint config 1`] = `
     "typescript/consistent-type-assertions": [
       "error",
       {
+        "arrayLiteralTypeAssertions": "never",
         "assertionStyle": "as",
       },
     ],

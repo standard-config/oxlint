@@ -31,6 +31,7 @@ const config: OxlintConfigOverrideEntry = {
 		'typescript/no-base-to-string': 'off',
 		'typescript/no-confusing-void-expression': 'off',
 		'typescript/no-extraneous-class': 'off',
+		'typescript/no-floating-promises': ['error', { ignoreVoid: true }],
 		'typescript/no-restricted-types': 'off',
 		'typescript/no-unnecessary-type-conversion': 'off',
 		'typescript/no-unsafe-argument': 'off',

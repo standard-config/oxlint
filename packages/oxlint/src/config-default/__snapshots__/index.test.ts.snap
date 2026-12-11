@@ -62,6 +62,12 @@ exports[`is a valid Oxlint config 1`] = `
         "typescript/no-base-to-string": "off",
         "typescript/no-confusing-void-expression": "off",
         "typescript/no-extraneous-class": "off",
+        "typescript/no-floating-promises": [
+          "error",
+          {
+            "ignoreVoid": true,
+          },
+        ],
         "typescript/no-restricted-types": "off",
         "typescript/no-unnecessary-type-conversion": "off",
         "typescript/no-unsafe-argument": "off",
@@ -645,7 +651,12 @@ exports[`is a valid Oxlint config 1`] = `
     "typescript/no-explicit-any": "off",
     "typescript/no-extra-non-null-assertion": "error",
     "typescript/no-extraneous-class": "warn",
-    "typescript/no-floating-promises": "error",
+    "typescript/no-floating-promises": [
+      "error",
+      {
+        "ignoreVoid": false,
+      },
+    ],
     "typescript/no-for-in-array": "error",
     "typescript/no-generated-empty-object-type": "error",
     "typescript/no-implied-eval": "error",

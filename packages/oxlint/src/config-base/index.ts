@@ -386,7 +386,7 @@ const config: OxlintConfigCoreBaseEntry = {
 		'typescript/no-explicit-any': 'off',
 		'typescript/no-extra-non-null-assertion': 'error',
 		'typescript/no-extraneous-class': 'warn',
-		'typescript/no-floating-promises': 'error',
+		'typescript/no-floating-promises': ['error', { ignoreVoid: false }],
 		'typescript/no-for-in-array': 'error',
 		'typescript/no-generated-empty-object-type': 'error',
 		'typescript/no-implied-eval': 'error',

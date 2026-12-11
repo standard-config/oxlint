@@ -28,7 +28,7 @@ for (const config of [
 }
 
 /**
- * Combines Standard Config with optional config overrides.
+ * Merges custom configs into Standard Config.
  */
 export default function defineConfig(...configs: OxlintConfig[]): OxlintConfig {
 	let mergedConfig: OxlintConfig = {};
@@ -43,10 +43,10 @@ export default function defineConfig(...configs: OxlintConfig[]): OxlintConfig {
 		callerConfig = mergeConfig(callerConfig, config);
 	}
 
-	const disabledRules = getDisabledRules(callerConfig);
+	if (mergedConfig.overrides) {
+		const callerRules = Object.entries(callerConfig.rules ?? {});
 
-	if (disabledRules.length > 0 && mergedConfig.overrides) {
-		const omitDisabledRules = (
+		const omitReplacedRules = (
 			override: OxlintOverride
 		): OxlintOverride => {
 			if (!override.rules) {
@@ -55,19 +55,23 @@ export default function defineConfig(...configs: OxlintConfig[]): OxlintConfig {
 
 			const rules = { ...override.rules };
 
-			for (const rule of disabledRules) {
-				/* oxlint-disable-next-line typescript/no-dynamic-delete */
-				delete rules[rule];
+			for (const [rule, setting] of callerRules) {
+				// Keep package exemptions from a rule the caller enables.
+				if (isDisabled(setting) || !isDisabled(rules[rule])) {
+					/* oxlint-disable-next-line typescript/no-dynamic-delete */
+					delete rules[rule];
+				}
 			}
 
 			return { ...override, rules };
 		};
 
-		// Compare overrides without the disabled rules so passing a package
+		// Compare overrides without the replaced rules so passing a package
 		// override back to `defineConfig` keeps only the caller’s copy.
-		const callerOverrides = callerConfig.overrides?.map(omitDisabledRules);
+		const callerOverrides = callerConfig.overrides?.map(omitReplacedRules);
+
 		mergedConfig.overrides = mergedConfig.overrides
-			.map(omitDisabledRules)
+			.map(omitReplacedRules)
 			.filter(
 				(override) =>
 					!callerOverrides?.some((entry) =>
@@ -84,13 +88,12 @@ export default function defineConfig(...configs: OxlintConfig[]): OxlintConfig {
 }
 
 /**
- * Returns the IDs of rules the caller disabled at the top level.
+ * Checks whether the setting disables the rule.
  */
-function getDisabledRules({ rules = {} }: OxlintConfig): string[] {
-	return Object.keys(rules).filter((rule) => {
-		const setting = rules[rule];
-		const severity = Array.isArray(setting) ? setting[0] : setting;
+function isDisabled(
+	setting: NonNullable<OxlintConfig['rules']>[string]
+): boolean {
+	const severity = Array.isArray(setting) ? setting[0] : setting;
 
-		return severity === 'off' || severity === 'allow' || severity === 0;
-	});
+	return severity === 'off' || severity === 'allow' || severity === 0;
 }

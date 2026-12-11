@@ -90,6 +90,33 @@ test('removes disabled rules from core and supplemental overrides', async () => 
 	expect(config.overrides).toStrictEqual(expectedOverrides);
 });
 
+test('keeps exemptions when enabling `typescript/no-restricted-types` at the top level', async () => {
+	vi.doUnmock('@standard-config/oxlint-react');
+	vi.doUnmock('@standard-config/oxlint-stylistic');
+
+	const { defineConfig } = await import('@standard-config/oxlint');
+	const rule = 'typescript/no-restricted-types';
+	const defaultOverrides = defineConfig().overrides;
+	const exemptions = defaultOverrides?.filter(
+		(override) => override.rules?.[rule] === 'off'
+	);
+
+	expect(defaultOverrides).toContainEqual(
+		expect.objectContaining({
+			rules: expect.objectContaining({
+				[rule]: ['error', expect.anything()],
+			}),
+		})
+	);
+	expect(exemptions).toHaveLength(3);
+
+	const config = defineConfig({ rules: { [rule]: 'error' } });
+
+	expect(
+		config.overrides?.filter((override) => rule in (override.rules ?? {}))
+	).toStrictEqual(exemptions);
+});
+
 test('propagates errors from loading an installed supplemental config', async () => {
 	const error = new Error('foo');
 

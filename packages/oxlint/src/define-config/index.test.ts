@@ -89,30 +89,78 @@ test.each<[string, NonNullable<DummyRuleMap['vitest/consistent-each-for']>]>([
 	).toStrictEqual([]);
 });
 
-test('preserves caller overrides that enable a disabled rule', () => {
+test('removes a package override’s warning when the top-level setting is `error`', () => {
 	const rule = 'vitest/no-focused-tests';
-	const override: OxlintOverride = {
-		files: ['**/ci/*.test.ts'],
-		rules: { [rule]: 'error' },
-	};
-
-	expect(defineConfig().overrides).toContainEqual(
-		expect.objectContaining({
-			rules: expect.objectContaining({ [rule]: 'warn' }),
-		})
-	);
-
-	const config = defineConfig(
-		{ overrides: [{ files: ['**/*.cjs'], env: { node: true } }, override] },
-		{ rules: { [rule]: 'off' } }
-	);
 
 	expect(
-		config.overrides?.filter((entry) => rule in (entry.rules ?? {}))
-	).toStrictEqual([override]);
+		defineConfig().overrides?.filter(
+			(override) => rule in (override.rules ?? {})
+		)
+	).toStrictEqual([
+		expect.objectContaining({
+			rules: expect.objectContaining({ [rule]: 'warn' }),
+		}),
+	]);
+
+	const config = defineConfig({ rules: { [rule]: 'error' } });
+
+	expect(config.rules?.[rule]).toBe('error');
+	expect(
+		config.overrides?.filter((override) => rule in (override.rules ?? {}))
+	).toStrictEqual([]);
 });
 
-test('preserves package overrides when a later config enables the rule', () => {
+test('keeps package exemptions from a rule enabled at the top level', () => {
+	const rule = 'eslint/no-console';
+	const exemptions = defineConfig().overrides?.filter(
+		(override) => override.rules?.[rule] === 'off'
+	);
+
+	expect(exemptions).not.toStrictEqual([]);
+
+	const config = defineConfig({ rules: { [rule]: 'error' } });
+
+	expect(config.rules?.[rule]).toBe('error');
+	expect(
+		config.overrides?.filter((override) => rule in (override.rules ?? {}))
+	).toStrictEqual(exemptions);
+});
+
+test.each<[string, NonNullable<DummyRuleMap['vitest/no-focused-tests']>]>([
+	['disables', 'off'],
+	['enables', 'error'],
+])(
+	'preserves caller overrides when a later config %s the rule',
+	(_, setting) => {
+		const rule = 'vitest/no-focused-tests';
+		const override: OxlintOverride = {
+			files: ['**/ci/*.test.ts'],
+			rules: { [rule]: 'error' },
+		};
+
+		expect(defineConfig().overrides).toContainEqual(
+			expect.objectContaining({
+				rules: expect.objectContaining({ [rule]: 'warn' }),
+			})
+		);
+
+		const config = defineConfig(
+			{
+				overrides: [
+					{ files: ['**/*.cjs'], env: { node: true } },
+					override,
+				],
+			},
+			{ rules: { [rule]: setting } }
+		);
+
+		expect(
+			config.overrides?.filter((entry) => rule in (entry.rules ?? {}))
+		).toStrictEqual([override]);
+	}
+);
+
+test('applies the last top-level setting for a rule to package overrides', () => {
 	const rule = 'vitest/no-focused-tests';
 
 	expect(defineConfig().overrides).toContainEqual(
@@ -126,43 +174,50 @@ test('preserves package overrides when a later config enables the rule', () => {
 		{ rules: { [rule]: 'error' } }
 	);
 
-	expect(config.overrides).toStrictEqual(defineConfig().overrides);
+	expect(config).toStrictEqual(defineConfig({ rules: { [rule]: 'error' } }));
 });
 
 test('keeps one copy of each override when the caller passes a composed config', () => {
+	const rule = 'vitest/no-focused-tests';
 	const config = defineConfig();
 
 	expect(config.overrides).toContainEqual(
-		expect.objectContaining({
-			rules: expect.objectContaining({
-				'vitest/no-focused-tests': 'warn',
-			}),
-		})
-	);
-
-	const disabled = defineConfig({
-		rules: { 'vitest/no-focused-tests': 'off' },
-	});
-
-	expect(defineConfig(config)).toStrictEqual(config);
-	expect(defineConfig(disabled)).toStrictEqual(disabled);
-});
-
-test('keeps a composed override’s warning when the rule is disabled at the top level', () => {
-	const rule = 'vitest/no-focused-tests';
-	const composedConfig = defineConfig();
-
-	expect(composedConfig.overrides).toContainEqual(
 		expect.objectContaining({
 			rules: expect.objectContaining({ [rule]: 'warn' }),
 		})
 	);
 
-	const config = defineConfig(composedConfig, { rules: { [rule]: 'off' } });
+	const disabled = defineConfig({ rules: { [rule]: 'off' } });
+	const enabled = defineConfig({ rules: { [rule]: 'error' } });
 
-	expect(config.rules?.[rule]).toBe('off');
-	expect(config.overrides).toStrictEqual(composedConfig.overrides);
+	expect(defineConfig(config)).toStrictEqual(config);
+	expect(defineConfig(disabled)).toStrictEqual(disabled);
+	expect(defineConfig(enabled)).toStrictEqual(enabled);
 });
+
+test.each<[string, NonNullable<DummyRuleMap['vitest/no-focused-tests']>]>([
+	['disabled', 'off'],
+	['enabled', 'error'],
+])(
+	'keeps a composed override’s warning when the rule is %s at the top level',
+	(_, setting) => {
+		const rule = 'vitest/no-focused-tests';
+		const composedConfig = defineConfig();
+
+		expect(composedConfig.overrides).toContainEqual(
+			expect.objectContaining({
+				rules: expect.objectContaining({ [rule]: 'warn' }),
+			})
+		);
+
+		const config = defineConfig(composedConfig, {
+			rules: { [rule]: setting },
+		});
+
+		expect(config.rules?.[rule]).toBe(setting);
+		expect(config.overrides).toStrictEqual(composedConfig.overrides);
+	}
+);
 
 test('preserves package overrides when a later config clears the rules', () => {
 	expect(defineConfig().overrides).toContainEqual(

@@ -14,7 +14,7 @@ exports[`is a valid Oxlint config 1`] = `
     {
       "files": [
         "**/*.d.{ts,cts,mts}",
-        "**/*.test-d.{ts,cts,mts}",
+        "**/*.test-d.{ts,tsx,cts,mts}",
       ],
       "rules": {
         "import/no-empty-named-blocks": "off",
@@ -30,7 +30,7 @@ exports[`is a valid Oxlint config 1`] = `
     {
       "files": [
         "**/*.test.{js,jsx,ts,tsx,cjs,cts,mjs,mts}",
-        "**/*.test-d.{ts,cts,mts}",
+        "**/*.test-d.{ts,tsx,cts,mts}",
       ],
       "rules": {
         "eslint/getter-return": "off",

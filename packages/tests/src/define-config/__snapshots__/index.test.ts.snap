@@ -24,7 +24,7 @@ exports[`resolves \`@standard-config/oxlint-react\` when it’s available 1`] = 
     {
       "files": [
         "**/*.d.{ts,cts,mts}",
-        "**/*.test-d.{ts,cts,mts}",
+        "**/*.test-d.{ts,tsx,cts,mts}",
       ],
       "rules": {
         "import/no-empty-named-blocks": "off",
@@ -40,7 +40,7 @@ exports[`resolves \`@standard-config/oxlint-react\` when it’s available 1`] = 
     {
       "files": [
         "**/*.test.{js,jsx,ts,tsx,cjs,cts,mjs,mts}",
-        "**/*.test-d.{ts,cts,mts}",
+        "**/*.test-d.{ts,tsx,cts,mts}",
       ],
       "rules": {
         "eslint/getter-return": "off",
@@ -231,7 +231,7 @@ exports[`resolves \`@standard-config/oxlint-react\` when it’s available 1`] = 
     {
       "files": [
         "**/*.test.{js,jsx,ts,tsx,cjs,cts,mjs,mts}",
-        "**/*.test-d.{ts,cts,mts}",
+        "**/*.test-d.{ts,tsx,cts,mts}",
       ],
       "rules": {
         "jsx-a11y/alt-text": "off",
@@ -1351,7 +1351,7 @@ exports[`resolves \`@standard-config/oxlint-stylistic\` when it’s available 1`
     {
       "files": [
         "**/*.d.{ts,cts,mts}",
-        "**/*.test-d.{ts,cts,mts}",
+        "**/*.test-d.{ts,tsx,cts,mts}",
       ],
       "rules": {
         "import/no-empty-named-blocks": "off",
@@ -1367,7 +1367,7 @@ exports[`resolves \`@standard-config/oxlint-stylistic\` when it’s available 1`
     {
       "files": [
         "**/*.test.{js,jsx,ts,tsx,cjs,cts,mjs,mts}",
-        "**/*.test-d.{ts,cts,mts}",
+        "**/*.test-d.{ts,tsx,cts,mts}",
       ],
       "rules": {
         "eslint/getter-return": "off",
@@ -1564,7 +1564,7 @@ exports[`resolves \`@standard-config/oxlint-stylistic\` when it’s available 1`
     {
       "files": [
         "**/*.test.{js,jsx,ts,tsx,cjs,cts,mjs,mts}",
-        "**/*.test-d.{ts,cts,mts}",
+        "**/*.test-d.{ts,tsx,cts,mts}",
       ],
       "rules": {
         "stylistic/lines-around-comment": [
@@ -2847,7 +2847,7 @@ exports[`resolves all available supplemental configs by default 1`] = `
     {
       "files": [
         "**/*.d.{ts,cts,mts}",
-        "**/*.test-d.{ts,cts,mts}",
+        "**/*.test-d.{ts,tsx,cts,mts}",
       ],
       "rules": {
         "import/no-empty-named-blocks": "off",
@@ -2863,7 +2863,7 @@ exports[`resolves all available supplemental configs by default 1`] = `
     {
       "files": [
         "**/*.test.{js,jsx,ts,tsx,cjs,cts,mjs,mts}",
-        "**/*.test-d.{ts,cts,mts}",
+        "**/*.test-d.{ts,tsx,cts,mts}",
       ],
       "rules": {
         "eslint/getter-return": "off",
@@ -3054,7 +3054,7 @@ exports[`resolves all available supplemental configs by default 1`] = `
     {
       "files": [
         "**/*.test.{js,jsx,ts,tsx,cjs,cts,mjs,mts}",
-        "**/*.test-d.{ts,cts,mts}",
+        "**/*.test-d.{ts,tsx,cts,mts}",
       ],
       "rules": {
         "jsx-a11y/alt-text": "off",
@@ -3165,7 +3165,7 @@ exports[`resolves all available supplemental configs by default 1`] = `
     {
       "files": [
         "**/*.test.{js,jsx,ts,tsx,cjs,cts,mjs,mts}",
-        "**/*.test-d.{ts,cts,mts}",
+        "**/*.test-d.{ts,tsx,cts,mts}",
       ],
       "rules": {
         "stylistic/lines-around-comment": [

@@ -1,4 +1,5 @@
 import type { OxlintConfigOverrideEntry } from '@standard-config/utilities/types';
+import includesCoreConfig from '@standard-config/utilities/includes-core-config';
 
 /**
  * Use these optional React rules in overrides for test files.
@@ -58,7 +59,10 @@ const config: OxlintConfigOverrideEntry = {
 		'react/refs': 'off',
 		'react/set-state-in-effect': 'off',
 		'react/static-components': 'off',
-		'typescript/no-restricted-types': 'off',
+
+		...(includesCoreConfig()
+			? { 'typescript/no-restricted-types': 'off' }
+			: {}),
 	},
 };
 

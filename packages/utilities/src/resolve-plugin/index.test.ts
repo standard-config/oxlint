@@ -1,4 +1,5 @@
 import { isAbsolute } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { expect, test } from 'vite-plus/test';
 import resolvePlugin from './index.ts';
 
@@ -26,5 +27,35 @@ test('keeps the specifier of unavailable modules', () => {
 	expect(resolvePlugin('js', '@eslint/js')).toStrictEqual({
 		name: 'js',
 		specifier: '@eslint/js',
+	});
+});
+
+test.each(['#internal', 'data:text/javascript,export default {}', 'node:fs'])(
+	'keeps the `%s` specifier',
+	(specifier) => {
+		expect(resolvePlugin('local', specifier)).toStrictEqual({
+			name: 'local',
+			specifier,
+		});
+	}
+);
+
+test.each(['.', '..', './local-plugin.mjs', '../local-plugin.mjs'])(
+	'keeps the relative `%s` specifier',
+	(specifier) => {
+		expect(resolvePlugin('local', specifier)).toStrictEqual({
+			name: 'local',
+			specifier,
+		});
+	}
+);
+
+test.each([
+	['an absolute path', import.meta.filename],
+	['a `file:` URL', pathToFileURL(import.meta.filename).href],
+])('resolves %s to an absolute path', (_, specifier) => {
+	expect(resolvePlugin('local', specifier)).toStrictEqual({
+		name: 'local',
+		specifier: import.meta.filename,
 	});
 });

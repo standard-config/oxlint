@@ -9,3 +9,13 @@ test('keeps the specifier of unavailable modules', () => {
 		specifier: '@eslint-react/eslint-plugin',
 	});
 });
+
+test.each(['.', '..', './local-plugin.mjs', '../local-plugin.mjs'])(
+	'keeps the relative `%s` specifier',
+	(specifier) => {
+		expect(resolvePlugin('local', specifier)).toStrictEqual({
+			name: 'local',
+			specifier,
+		});
+	}
+);

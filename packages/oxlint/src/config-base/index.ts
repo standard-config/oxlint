@@ -458,7 +458,10 @@ const config: OxlintConfigCoreBaseEntry = {
 			'error',
 			{ ignoreConditionalTests: false },
 		],
-		'typescript/prefer-promise-reject-errors': 'off',
+		'typescript/prefer-promise-reject-errors': [
+			'error',
+			{ allowThrowingUnknown: true },
+		],
 		'typescript/prefer-readonly': 'warn',
 		'typescript/prefer-readonly-parameter-types': 'off',
 		'typescript/prefer-reduce-type-parameter': 'error',

@@ -493,7 +493,7 @@ const config: OxlintConfigCoreBaseEntry = {
 			},
 		],
 		'typescript/triple-slash-reference': 'off',
-		'typescript/unbound-method': 'off',
+		'typescript/unbound-method': 'error',
 		'typescript/unified-signatures': 'error',
 		'typescript/use-unknown-in-catch-callback-variable': 'error',
 		'unicorn/catch-error-name': 'error',

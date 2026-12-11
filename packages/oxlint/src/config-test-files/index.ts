@@ -44,6 +44,7 @@ const config: OxlintConfigOverrideEntry = {
 		'typescript/prefer-promise-reject-errors': 'off',
 		'typescript/restrict-template-expressions': 'off',
 		'typescript/strict-void-return': 'off',
+		'typescript/unbound-method': 'off',
 		'unicorn/consistent-function-scoping': 'off',
 		'unicorn/error-message': 'off',
 		'unicorn/no-array-fill-with-reference-type': 'off',

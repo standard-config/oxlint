@@ -102,7 +102,7 @@ const config: OxlintConfigCoreBaseEntry = {
 		'eslint/no-empty-pattern': 'error',
 		'eslint/no-empty-static-block': 'error',
 		'eslint/no-eq-null': 'error',
-		'eslint/no-eval': 'off',
+		'eslint/no-eval': 'error',
 		'eslint/no-ex-assign': 'error',
 		'eslint/no-extend-native': 'error',
 		'eslint/no-extra-bind': 'warn',

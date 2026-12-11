@@ -370,7 +370,7 @@ const config: OxlintConfigCoreBaseEntry = {
 			{ allowArgumentsExplicitlyTypedAsAny: true },
 		],
 		'typescript/method-signature-style': ['error', 'property'],
-		'typescript/no-array-delete': 'off',
+		'typescript/no-array-delete': 'error',
 		'typescript/no-base-to-string': 'error',
 		'typescript/no-confusing-non-null-assertion': 'error',
 		'typescript/no-confusing-void-expression': [

@@ -51,6 +51,7 @@ exports[`is a valid Oxlint config 1`] = `
         "promise/prefer-await-to-then": "off",
         "typescript/ban-ts-comment": "off",
         "typescript/explicit-module-boundary-types": "off",
+        "typescript/no-array-delete": "off",
         "typescript/no-base-to-string": "off",
         "typescript/no-confusing-void-expression": "off",
         "typescript/no-extraneous-class": "off",
@@ -616,7 +617,7 @@ exports[`is a valid Oxlint config 1`] = `
       "error",
       "property",
     ],
-    "typescript/no-array-delete": "off",
+    "typescript/no-array-delete": "error",
     "typescript/no-base-to-string": "error",
     "typescript/no-confusing-non-null-assertion": "error",
     "typescript/no-confusing-void-expression": [

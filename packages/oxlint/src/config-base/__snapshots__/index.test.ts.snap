@@ -466,7 +466,7 @@ exports[`is a valid Oxlint config 1`] = `
       "error",
       "property",
     ],
-    "typescript/no-array-delete": "off",
+    "typescript/no-array-delete": "error",
     "typescript/no-base-to-string": "error",
     "typescript/no-confusing-non-null-assertion": "error",
     "typescript/no-confusing-void-expression": [

@@ -23,6 +23,7 @@ const config: OxlintConfigOverrideEntry = {
 		'promise/prefer-await-to-then': 'off',
 		'typescript/ban-ts-comment': 'off',
 		'typescript/explicit-module-boundary-types': 'off',
+		'typescript/no-array-delete': 'off',
 		'typescript/no-base-to-string': 'off',
 		'typescript/no-confusing-void-expression': 'off',
 		'typescript/no-extraneous-class': 'off',

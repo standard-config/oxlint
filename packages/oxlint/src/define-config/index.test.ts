@@ -182,6 +182,59 @@ test('preserves package overrides when a later config clears the rules', () => {
 	expect(config.overrides).toStrictEqual(defineConfig().overrides);
 });
 
+test('keeps the earlier rule setting when a later config sets it to `undefined`', () => {
+	const rule = 'vitest/no-focused-tests';
+
+	expect(defineConfig().overrides).toContainEqual(
+		expect.objectContaining({
+			rules: expect.objectContaining({ [rule]: 'warn' }),
+		})
+	);
+
+	const config = defineConfig(
+		{ rules: { [rule]: 'off' } },
+		{ rules: { [rule]: undefined } }
+	);
+
+	expect(config).toStrictEqual(defineConfig({ rules: { [rule]: 'off' } }));
+});
+
+test('keeps the package’s rule setting when a config sets the rule to `undefined`', () => {
+	const rule = 'eslint/no-debugger';
+
+	expect(defineConfig().rules?.[rule]).toBe('error');
+	expect(defineConfig({ rules: { [rule]: undefined } })).toStrictEqual(
+		defineConfig()
+	);
+});
+
+test.each([
+	['env', 'browser'],
+	['options', 'typeAware'],
+	['settings', 'vitest'],
+] as const)(
+	'keeps the package’s `%s.%s` setting when a config sets it to `undefined`',
+	(key, entry) => {
+		expect(defineConfig()[key]).toHaveProperty([entry]);
+		expect(defineConfig({ [key]: { [entry]: undefined } })).toStrictEqual(
+			defineConfig()
+		);
+	}
+);
+
+test.each([
+	['categories', 'correctness'],
+	['globals', 'foo'],
+] as const)(
+	'treats a new `%s` object whose only entry is `undefined` as empty',
+	(key, entry) => {
+		expect(defineConfig()).not.toHaveProperty([key]);
+		expect(defineConfig({ [key]: { [entry]: undefined } })).toStrictEqual(
+			defineConfig({ [key]: {} })
+		);
+	}
+);
+
 test('keeps a rule disabled when a package clears inherited overrides', async () => {
 	vi.resetModules();
 	vi.doMock(import('@standard-config/oxlint-stylistic'), () => ({

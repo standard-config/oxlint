@@ -10,8 +10,12 @@ import clone from '../clone/index.ts';
 
 /**
  * Merges two Oxlint configs. Matching objects merge shallowly, and combined
- * arrays keep the last occurrence of each value. The extension replaces other
- * values. Setting a top-level property to `null` or `undefined` removes it.
+ * arrays keep the last occurrence of each value. Other values in the extension
+ * replace the corresponding base values.
+ *
+ * Passing `null` or `undefined` for a top-level key removes it. The merge skips
+ * `undefined` entries in the extension’s top-level objects, such as `rules`,
+ * but keeps them in arrays and nested objects.
  */
 export default function mergeConfig(
 	baseConfig: OxlintConfig,
@@ -46,8 +50,13 @@ export default function mergeConfig(
 			continue;
 		}
 
-		if (isRecord(value) && isRecord(result[key])) {
-			(result as any)[key] = { ...result[key], ...value };
+		if (isRecord(value)) {
+			const entries = omitUndefinedEntries(value);
+
+			(result as any)[key] = isRecord(result[key])
+				? { ...result[key], ...entries }
+				: entries;
+
 			continue;
 		}
 
@@ -76,6 +85,17 @@ function isObject(value: unknown): value is Record<string, unknown> {
  */
 function isRecord(value: unknown): value is Record<string, unknown> {
 	return isObject(value) && !isArray(value);
+}
+
+/**
+ * Returns a copy of the object without entries set to `undefined`.
+ */
+function omitUndefinedEntries(
+	value: Record<string, unknown>
+): Record<string, unknown> {
+	return Object.fromEntries(
+		Object.entries(value).filter(([, entry]) => entry !== undefined)
+	);
 }
 
 /**

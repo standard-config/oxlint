@@ -162,3 +162,34 @@ test('removes config properties set to `null` or `undefined`', () => {
 		},
 	});
 });
+
+test('ignores `undefined` entries in top-level objects', () => {
+	const result = mergeConfig(
+		{ rules: { 'eslint/no-console': 'warn' } },
+		{
+			env: { browser: undefined, node: true },
+			rules: {
+				'eslint/no-console': undefined,
+				'eslint/no-debugger': 'error',
+			},
+		}
+	);
+
+	expect(result).toStrictEqual({
+		env: { node: true },
+		rules: { 'eslint/no-console': 'warn', 'eslint/no-debugger': 'error' },
+	});
+});
+
+test('keeps `null` entries and preserves `undefined` in arrays and nested objects', () => {
+	const extensionConfig = {
+		ignorePatterns: [undefined],
+		overrides: [
+			{ files: ['**/*.ts'], rules: { 'eslint/no-console': undefined } },
+		],
+		rules: { 'eslint/no-console': null },
+		settings: { vitest: { typecheck: undefined } },
+	} as never;
+
+	expect(mergeConfig({}, extensionConfig)).toStrictEqual(extensionConfig);
+});

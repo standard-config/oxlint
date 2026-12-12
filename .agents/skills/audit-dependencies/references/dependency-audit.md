@@ -26,8 +26,6 @@ Apply these checks to the manifests in the resolved audit scope:
 
 ## Report Audit Results
 
-Before reporting a finding, check `.agents/PROJECT.md` for project rationale that explains or settles it.
-
 Continue until the entire scope has been reviewed, then report all findings together.
 
 1. Lead with the findings. If there are none, state that the audit found no reportable issues.

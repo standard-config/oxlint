@@ -137,7 +137,7 @@ The config follows Oxlint releases closely, evaluating new rules as they become 
 
 ### Does this config require any specific TypeScript configuration?
 
-No, it works with any `tsconfig.json`. For matching compiler defaults, pair it with [**@standard-config/tsconfig**](https://github.com/standard-config/tsconfig), though it is not required.
+No, it works with any strict `tsconfig.json`. For matching compiler defaults, pair it with [**@standard-config/tsconfig**](https://github.com/standard-config/tsconfig), though it is not required.
 
 ### Does this config enable any rule categories?
 

@@ -10,17 +10,32 @@
 
 - **Disclosure:** The repository is public and open source.
 - **Layout:** `packages/oxlint`, `packages/oxlint-react`, and `packages/oxlint-stylistic` publish the core, React, and stylistic Oxlint configs. `packages/utilities` contains the private `@standard-config/utilities` package, and `packages/tests` holds integration tests and fixtures.
-- **Accepted limitations:** When the project chooses to leave a known shortfall in observable behavior, record it as an [accepted limitation](.agents/PROJECT.md#accepted-limitations). Name the affected inputs or conditions and link to any details documented elsewhere.
 
-## Compatibility
+## Defects
 
-- **Node.js compatibility:** Keep the code each published package ships, including bundled code, compatible with the Node.js range in that package’s `package.json`.
+- **Contract:** Check the [config contract](.agents/PROJECT.md#config-contract) and [accepted limitations](.agents/PROJECT.md#accepted-limitations) first.
+- **Defects:** Within the [supported scope](#supported-scope), treat behavior that contradicts a guarantee in the agent documentation or a statement in a README as a defect. Rule selection, severity, and options are matters of preference unless they contradict a documented policy.
+- **Dependency workarounds:** Attribute a failure to a dependency only when the dependency alone reproduces it under the same settings. Do not work around upstream bugs locally. If a rule is disabled or its options change because Oxlint or a JS plugin misbehaves, document the case in `.agents/PROJECT.md` as in [React Compiler Rule Coverage](.agents/PROJECT.md#react-compiler-rule-coverage).
+
+## Supported Scope
+
+| Area | Support |
+| --- | --- |
+| Configs | Support [JavaScript and TypeScript Oxlint configs](.agents/PROJECT.md#config-file-loading) and the `lint` option in Vite+. A JSON config can’t load these packages because its `extends` accepts only JSON files. |
+| Environment | Each row assumes the environment meets the requirements of the tools in use (Oxlint, its type-aware backend, Vite+, Node.js, and the package manager). Outcomes [attributable to any of these tools alone](#defects) fall outside supported scope. |
+| Installation | Support the default npm and pnpm layouts. `defineConfig` detects supplemental packages declared in the same `package.json` as core. [Detection across workspace packages](.agents/PROJECT.md#defineconfig) isn’t guaranteed. |
+| **Node.js compatibility** | Keep the code each published package ships, including bundled code, compatible with its `engines.node` range. A supported Node.js version must also satisfy the ranges of the installed `oxlint` peer and the plugin dependencies of any supplemental configs in use. |
+| Oxlint | Guarantee config behavior at the [Oxlint version the release was built against](.agents/PROJECT.md#oxlint-version-support). Elsewhere in the peer range, [**Oxlint compatibility**](#rule-configuration) guarantees only that Oxlint recognizes the configured rule names. |
+| Platforms | CI runs on Linux. Manual checks cover macOS. Windows is untested. |
+| Rules | Statements about rule coverage and [categories](.agents/PROJECT.md#rule-categories) apply to stable rules. Oxlint’s `nursery` rules are experimental and outside these guarantees. |
+| Type-aware linting | An [installed backend](.agents/PROJECT.md#type-aware-linting) is required. |
+| TypeScript | In the [TypeScript FAQ](README.md#does-this-config-require-any-specific-typescript-configuration), “strict” means [`strictNullChecks` is on](.agents/PROJECT.md#typescript-compiler-options). |
 
 ## Rule Configuration
 
 - **Rule diagnostics:** Check a reported diagnostic in a minimal Oxlint config with the same rule, options, and relevant plugins.
 - **Rule names:** Use the fully qualified `plugin/rule` name of each built-in rule from the installed Oxlint registry, with the plugin’s config spelling (for example, `eslint/no-shadow` and `jsx-a11y/alt-text`).
-- **Rule coverage:** Define every stable rule from each owned core plugin in the owning package’s base config, including disabled rules. Only `@standard-config/oxlint-stylistic` may select individual rules from another core plugin for its own ruleset. Configure each selected rule at warning or error severity.
-- **React override:** `@standard-config/oxlint-react` may override core’s `typescript/no-restricted-types` in its JSX and test-file configs. See the [cross-package ownership rationale](.agents/PROJECT.md#cross-package-rule-ownership).
+- **Rule coverage:** For the Oxlint version used to build the release, define every stable rule from each owned core plugin in the owning package’s base config, including disabled rules. Only `@standard-config/oxlint-stylistic` may select individual rules from another core plugin for its own ruleset. Configure each selected rule at warning or error severity.
+- **React override:** `@standard-config/oxlint-react` may override core’s `typescript/no-restricted-types` in its JSX and test file configs only when it can resolve core. See the [cross-package ownership rationale](.agents/PROJECT.md#cross-package-rule-ownership).
 - **Plugin declarations:** All core plugins in `@standard-config/oxlint-stylistic` are supplemental. In other packages, direct string entries in the base config’s `plugins` array declare owned core plugins and spreads declare supplemental plugins. See the [cross-package ownership rationale](.agents/PROJECT.md#cross-package-rule-ownership).
 - **Oxlint compatibility:** Maintain each package’s `oxlint` peer dependency range at the earliest Oxlint version containing every core rule the package defines, including enabled and disabled rules. For a package that defines no core rules, maintain the compatibility baseline at `^1.53.0`. See the [version support rationale](.agents/PROJECT.md#oxlint-version-support).

@@ -59,8 +59,6 @@ Release notes provide context only. Request them only on the initial run through
 
 ## Validate and Report
 
-Before reporting a finding, check `.agents/PROJECT.md` for project rationale that explains or settles it.
-
 For an audit, report only findings after inspecting and interpreting the available evidence. If there are no findings, state that the inventory is clean. Don’t list checks without findings, add a separate audit details section, or run repair validation.
 
 For a repair, group remaining findings or completed repairs by package and check. Summarize release note context separately, and state the installed Oxlint version, excluded `nursery` count, edited files, and commands actually validated.

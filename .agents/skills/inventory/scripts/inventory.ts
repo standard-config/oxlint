@@ -1256,7 +1256,7 @@ const parseCliOptions = (arguments_: string[]): CliOptions => {
 			options.help = true;
 			process.stdout.write(
 				[
-					'Usage: NODE_USE_ENV_PROXY=1 node .agents/skills/audit-rules/scripts/inventory.ts [--json] [--release-notes] [--tracked-only]',
+					'Usage: NODE_USE_ENV_PROXY=1 node .agents/skills/inventory/scripts/inventory.ts [--json] [--release-notes] [--tracked-only]',
 					'',
 					'Audit Oxlint core rule coverage, base/override parity, and borrowed rule settings.',
 					'',

@@ -24,12 +24,21 @@ Detector findings alone never grant permission to enter repair.
 
 ## Resolve Audit Scope
 
-For standalone audits and inspections, exclude ignored and untracked paths by default. Resolve explicit scope requests through [Audit Path Selection](../../audit-dependencies/references/audit-path-selection.md).
+For standalone audits and inspections, exclude ignored and untracked paths by default. Apply narrower user exclusions throughout. Access controls, credential protection, higher-priority read restrictions, and required approvals always apply. Selecting a path never authorizes changes.
+
+Classify a path as **tracked** if Git tracks it or it’s a directory containing tracked files. Otherwise, classify it as **ignored** if Git ignores it, or **untracked** if it doesn’t.
+
+- **Named paths:** Select each named path. For a directory, also select descendants with the same classification.
+- **Path categories:** Select tracked and untracked paths in an expressly requested group within the requested scope. Ignored matches require an expressly requested category of ignored paths, such as dependency installation directories or generated output. Choosing an inventory check doesn’t select a path category.
+
+Explicit selection overrides the corresponding Git status defaults. Retain every other non-secret default exclusion unless the user names the excluded path itself or expressly selects its path category. Naming an ancestor directory alone doesn’t lift an exclusion on a descendant.
+
+Selecting a symbolic link doesn’t select its target. Dereference it only when the request or applicable policy requires the target.
 
 ## Run Inventory Checks
 
 1. From the repository root, run the canonical detector in the selected mode.
-    - For a standalone audit or inspection with default scope, run `NODE_USE_ENV_PROXY=1 node .agents/skills/audit-rules/scripts/inventory.ts --tracked-only --release-notes`.
+    - For a standalone audit or inspection with default scope, run `NODE_USE_ENV_PROXY=1 node .agents/skills/inventory/scripts/inventory.ts --tracked-only --release-notes`.
     - For explicitly scoped audits, use a detector mode only when its complete input set is authorized. The detector has no path selector. Omitting `--tracked-only` includes matching ignored and untracked files under `packages`. If neither mode fits the authorized scope and security exclusions, report the limitation and stop rather than widening the audit or entering repair.
     - For repairs, use the [repair inventory invocation](repair-workflow.md#run-repair-inventory).
     - Add `--json` to any invocation for machine-readable output on stdout. The JSON object contains `report` and, when release notes are requested, either `releaseNotes` or `releaseNotesError`. Exit codes are unchanged.

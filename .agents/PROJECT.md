@@ -60,7 +60,7 @@ Explicit rule settings, including `off`, take precedence over category settings 
 
 Rules the configs leave undefined, including rules added in later Oxlint versions, follow the caller’s category settings or Oxlint’s defaults. By default, Oxlint enables `correctness` rules at `warn`.
 
-The configs leave `nursery` rules undefined by default. When an unconfigured rule from an owned core plugin becomes stable, the [rule inventory](skills/audit-rules/references/oxlint-rule-inventory.md#interpret-findings) reports it as missing from the base config, prompting maintainers to evaluate it. Existing `nursery` settings are deliberate exceptions and need no repair.
+The configs leave `nursery` rules undefined by default. When an unconfigured rule from an owned core plugin becomes stable, the [rule inventory](skills/inventory/references/oxlint-rule-inventory.md#interpret-findings) reports it as missing from the base config, prompting maintainers to evaluate it. Existing `nursery` settings are deliberate exceptions and need no repair.
 
 ## Accepted Limitations
 
@@ -78,7 +78,7 @@ Core’s unit tests rely on the [workspace root](../package.json) to provide the
 
 ### Cross-Package Rule Ownership
 
-Declaring a supplemental plugin makes individual rules available without transferring responsibility for its inventory. The audit derives ownership from the [**Plugin declarations**](../AGENTS.md#rule-configuration) convention.
+Declaring a supplemental plugin makes individual rules available without transferring responsibility for its inventory. The rule inventory derives ownership from the [**Plugin declarations**](../AGENTS.md#rule-configuration) convention.
 
 The [**React override**](../AGENTS.md#rule-configuration) depends on whether React can resolve `@standard-config/oxlint` from its own installation at import time. If it can’t, React neither adds the `typescript` plugin nor sets any `typescript/` rules.
 

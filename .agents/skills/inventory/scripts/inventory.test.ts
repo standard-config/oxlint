@@ -113,7 +113,7 @@ const createTemporaryDirectory = (t: TestContext, prefix: string): string => {
 };
 
 const createInventoryFixture = (t: TestContext): string => {
-	const repositoryRoot = createTemporaryDirectory(t, 'audit-rules-');
+	const repositoryRoot = createTemporaryDirectory(t, 'inventory-');
 
 	writePackageFixture(repositoryRoot, 'tracked', [
 		'config-tracked',
@@ -190,7 +190,7 @@ void describe('inventory', { concurrency: true }, () => {
 		assert.equal(result.stderr, '');
 		assert.equal(
 			result.stdout.split('\n')[0],
-			'Usage: NODE_USE_ENV_PROXY=1 node .agents/skills/audit-rules/scripts/inventory.ts [--json] [--release-notes] [--tracked-only]'
+			'Usage: NODE_USE_ENV_PROXY=1 node .agents/skills/inventory/scripts/inventory.ts [--json] [--release-notes] [--tracked-only]'
 		);
 	});
 

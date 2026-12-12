@@ -31,6 +31,10 @@
 | Type-aware linting | An [installed backend](.agents/PROJECT.md#type-aware-linting) is required. |
 | TypeScript | In the [TypeScript FAQ](README.md#does-this-config-require-any-specific-typescript-configuration), “strict” means [`strictNullChecks` is on](.agents/PROJECT.md#typescript-compiler-options). |
 
+## Audits
+
+- **Default exclusions:** Exclude dependency installation directories and generated output from dependency audit findings by default.
+
 ## Rule Configuration
 
 - **Rule diagnostics:** Check a reported diagnostic in a minimal Oxlint config with the same rule, options, and relevant plugins.

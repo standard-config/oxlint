@@ -200,6 +200,14 @@ const config: OxlintConfigBaseEntry = {
 				},
 			},
 		],
+		'typescript/triple-slash-reference': [
+			'error',
+			{
+				lib: 'never',
+				path: 'never',
+				types: 'never',
+			},
+		],
 		'unicorn/empty-brace-spaces': 'error',
 	},
 };

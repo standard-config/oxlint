@@ -2556,7 +2556,14 @@ exports[`resolves \`@standard-config/oxlint-stylistic\` when it’s available 1`
         "requireDefaultForNonUnion": true,
       },
     ],
-    "typescript/triple-slash-reference": "off",
+    "typescript/triple-slash-reference": [
+      "error",
+      {
+        "lib": "never",
+        "path": "never",
+        "types": "never",
+      },
+    ],
     "typescript/unbound-method": "error",
     "typescript/unified-signatures": "error",
     "typescript/use-unknown-in-catch-callback-variable": "error",
@@ -4319,7 +4326,14 @@ exports[`resolves all available supplemental configs by default 1`] = `
         "requireDefaultForNonUnion": true,
       },
     ],
-    "typescript/triple-slash-reference": "off",
+    "typescript/triple-slash-reference": [
+      "error",
+      {
+        "lib": "never",
+        "path": "never",
+        "types": "never",
+      },
+    ],
     "typescript/unbound-method": "error",
     "typescript/unified-signatures": "error",
     "typescript/use-unknown-in-catch-callback-variable": "error",

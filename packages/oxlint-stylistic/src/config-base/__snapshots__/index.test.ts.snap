@@ -266,6 +266,14 @@ exports[`is a valid Oxlint config 1`] = `
         },
       },
     ],
+    "typescript/triple-slash-reference": [
+      "error",
+      {
+        "lib": "never",
+        "path": "never",
+        "types": "never",
+      },
+    ],
     "unicorn/empty-brace-spaces": "error",
   },
 }

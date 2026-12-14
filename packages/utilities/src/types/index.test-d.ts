@@ -1,3 +1,4 @@
+import type { DummyRuleMap } from 'oxlint';
 import type {
 	OxlintConfigBaseEntry,
 	OxlintConfigCoreBaseEntry,
@@ -11,13 +12,25 @@ import { expectTypeOf, test } from 'vite-plus/test';
 test('exposes valid types', () => {
 	expectTypeOf<OxlintConfigBaseEntry>().toBeObject();
 	expectTypeOf<OxlintConfigBaseEntry>().not.toHaveProperty('categories');
+	expectTypeOf<OxlintConfigBaseEntry['plugins']>().toBeArray();
+	expectTypeOf<OxlintConfigBaseEntry['jsPlugins']>().toBeArray();
+	expectTypeOf<
+		OxlintConfigBaseEntry['rules']
+	>().toEqualTypeOf<DummyRuleMap>();
 
 	expectTypeOf<OxlintConfigCoreBaseEntry>().toBeObject();
 	expectTypeOf<OxlintConfigCoreBaseEntry>().not.toHaveProperty('jsPlugins');
+	expectTypeOf<OxlintConfigCoreBaseEntry['plugins']>().toBeArray();
+	expectTypeOf<
+		OxlintConfigCoreBaseEntry['rules']
+	>().toEqualTypeOf<DummyRuleMap>();
 
 	expectTypeOf<OxlintConfigOverrideEntry>().toBeObject();
 	expectTypeOf<OxlintConfigOverrideEntry>().not.toHaveProperty('files');
 	expectTypeOf<OxlintConfigOverrideEntry>().not.toHaveProperty('plugins');
+	expectTypeOf<
+		OxlintConfigOverrideEntry['rules']
+	>().toEqualTypeOf<DummyRuleMap>();
 
 	expectTypeOf<OxlintConfigGlobSet>().toBeArray();
 

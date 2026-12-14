@@ -6,20 +6,29 @@ import type {
 	OxlintOverride,
 } from 'oxlint';
 
-export type OxlintConfigBaseEntry = Omit<
+type BaseConfig = Omit<
 	OxlintConfig,
-	'categories' | 'files' | 'ignorePatterns' | 'overrides'
->;
+	'categories' | 'files' | 'ignorePatterns' | 'jsPlugins' | 'overrides'
+> &
+	Required<Pick<OxlintConfig, 'plugins' | 'rules'>>;
 
-export type OxlintConfigCoreBaseEntry = Omit<
-	OxlintConfigBaseEntry,
-	'jsPlugins'
->;
+export type OxlintConfigBaseEntry = BaseConfig & {
+	jsPlugins: ExternalPluginEntry[];
+};
+
+export type OxlintConfigCoreBaseEntry = BaseConfig &
+	Required<Pick<OxlintConfig, 'env' | 'options' | 'settings'>>;
+
+export type OxlintConfigDefaultEntry<Base extends OxlintConfig> = Base &
+	OxlintConfig & {
+		overrides: OxlintOverride[];
+	};
 
 export type OxlintConfigOverrideEntry = Omit<
 	OxlintOverride,
 	'categories' | 'files' | 'jsPlugins' | 'plugins'
->;
+> &
+	Required<Pick<OxlintOverride, 'rules'>>;
 
 export type OxlintConfigGlobSet = OxlintOverride['files'];
 

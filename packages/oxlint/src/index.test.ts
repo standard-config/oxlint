@@ -1,7 +1,12 @@
-import { expect, test } from 'vite-plus/test';
+import { expect, expectTypeOf, test } from 'vite-plus/test';
 import * as exports from './index.ts';
 
 test('exposes correct public API', () => {
+	expectTypeOf(exports.resolvePlugin).returns.toEqualTypeOf<{
+		name: string;
+		specifier: string;
+	}>();
+
 	expect({ ...exports }).toStrictEqual({
 		configCoreBase: expect.any(Object),
 		configCoreConfigFiles: expect.any(Object),

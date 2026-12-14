@@ -24,11 +24,7 @@ export type OxlintConfigDefaultEntry<Base extends OxlintConfig> = Base &
 		overrides: OxlintOverride[];
 	};
 
-export type OxlintConfigOverrideEntry = Omit<
-	OxlintOverride,
-	'categories' | 'files' | 'jsPlugins' | 'plugins'
-> &
-	Required<Pick<OxlintOverride, 'rules'>>;
+export type OxlintConfigOverrideEntry = Required<Pick<OxlintOverride, 'rules'>>;
 
 export type OxlintConfigGlobSet = OxlintOverride['files'];
 

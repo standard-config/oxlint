@@ -22,7 +22,7 @@ Two objects at the same key merge one level deep, so a later rule setting or a p
 
 `defineConfig` matches rule names exactly as the packages spell them (`plugin/rule`, including `eslint/`). Other spellings Oxlint accepts, such as bare names or the `@typescript-eslint/` alias for `typescript/`, take effect only at the top level.
 
-The React config registers the [`react-you-might-not-need-an-effect` plugin](../README.md#supplemental-configs) as `react-effect`. Its rule keys use that prefix, as in `react-effect/no-event-handler`.
+The [Supplemental Configs](../README.md#supplemental-configs) table intentionally lists `react-you-might-not-need-an-effect` by its original name. The React config registers it as `react-effect` and uses that prefix in rule keys such as `react-effect/no-event-handler`.
 
 For each matching name, the final setting in the caller’s merged `rules` determines what happens to package overrides.
 
@@ -68,6 +68,7 @@ The configs leave `nursery` rules undefined by default. When an unconfigured rul
 
 ## Accepted Limitations
 
+- Caller settings must remain stable during a [`defineConfig`](#defineconfig) call. If a getter returns different values on successive reads, the top-level rules and package overrides can disagree.
 - Core enables [type-aware linting](#type-aware-linting) even when no backend is installed, in which case Oxlint exits with an error.
 - [Passing a package config, an earlier result, or a copy of either to `defineConfig`](#override-precedence-in-composed-configs) can remove rule entries from package overrides, change override order, preserve an override despite a later top-level setting, reset top-level settings, or restore a removed key.
 - [Standalone supplemental configs](#standalone-supplemental-configs) can enable additional default warnings. When React can resolve core, its file overrides can replace the caller’s type restrictions.
@@ -98,7 +99,7 @@ For example, core’s default export and `configCoreBase` supply the same top-le
 
 - **Core alone.** Passing `configCoreBase` or a copy of it removes rules such as `vitest/consistent-test-it` and `vitest/expect-expect` from the test file override. It also removes `import/no-anonymous-default-export` from the config file override. Passing core’s default export produces the same config as `defineConfig()`.
 - **With React.** Passing either config removes React’s JSX exception for `null` in `typescript/no-restricted-types`. The rule stays `off` in test files.
-- **With Stylistic.** Passing either config resets `import/newline-after-import` and `unicorn/empty-brace-spaces` to `off` and removes Vitest rules such as `vitest/padding-around-test-blocks` from Stylistic’s test file override.
+- **With Stylistic.** Passing either config resets rules such as `import/newline-after-import` and `unicorn/empty-brace-spaces` to `off`. It also removes Vitest rules, including `vitest/padding-around-test-blocks`, from Stylistic’s test file override.
 
 An override from an earlier result can still take precedence over a later top-level setting. For example, passing the result of `defineConfig()` followed by a config that sets `vitest/no-focused-tests` to `error` or `off` leaves the test file warning in effect.
 

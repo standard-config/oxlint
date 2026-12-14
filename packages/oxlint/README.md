@@ -149,7 +149,7 @@ import { defineConfig } from '@standard-config/oxlint';
 export default defineConfig({
     plugins: ['nextjs'],
     categories: {
-        // Only applies to `nextjs/*` rules
+        // This setting applies only to `nextjs/*` rules.
         correctness: 'error',
     },
 });
@@ -162,7 +162,7 @@ If you already [use the core config](#usage), there’s no need to modify `oxlin
 ```ts
 import { defineConfig } from '@standard-config/oxlint';
 
-// Will automatically include any installed supplemental configs
+// This automatically includes any installed supplemental configs.
 export default defineConfig();
 ```
 
@@ -177,7 +177,7 @@ import { defineConfig } from 'vite-plus';
 export default defineConfig({
     lint: defineOxlintConfig({
         rules: {
-            // Optional overrides
+            // Override individual rules here.
         },
     }),
 });

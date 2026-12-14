@@ -53,28 +53,9 @@ If you already [use the core config](https://github.com/standard-config/oxlint#u
 ```ts
 import { defineConfig } from '@standard-config/oxlint';
 
-// Will automatically include `@standard-config/oxlint-stylistic`
+// This automatically includes `@standard-config/oxlint-stylistic`.
 export default defineConfig();
 ```
-
-## FAQ
-
-### Do I need to install ESLint?
-
-This config loads ESLint plugins via Oxlint’s [JS plugins](https://oxc.rs/docs/guide/usage/linter/js-plugins.html). If you encounter any ESLint-related errors, try installing `eslint` in your project.
-
-And if you only want to suppress missing peer dependency warnings, you can [configure `pnpm`](https://pnpm.io/settings#peerdependencyrules) not to flag `eslint`:
-
-<!-- prettier-ignore -->
-```yaml
-peerDependencyRules:
-  ignoreMissing:
-    - eslint
-```
-
-> [!NOTE]
->
-> Additional questions can be [found here](https://github.com/standard-config/oxlint#faq).
 
 ## Related
 

@@ -33,7 +33,8 @@
 
 ## Audits
 
-- **Default exclusions:** Exclude dependency installation directories and generated output from dependency audit findings by default.
+- **Dependency audits:** Exclude dependency installation directories and generated output from dependency audit findings by default.
+- **Rule inventory:** By default, limit audits of `.agents/skills/inventory/scripts/` to checking whether the inventory behaves as documented in the agent instructions and skill references. Exclude its tests unless explicitly requested.
 
 ## Rule Configuration
 

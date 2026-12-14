@@ -1,4 +1,8 @@
 import type { OxlintConfigOverrideEntry } from '@standard-config/utilities/types';
+import {
+	INVALID_TEST_PLACEHOLDER_PATTERN,
+	INVALID_TEST_TITLE_PATTERN,
+} from '@standard-config/utilities/constants';
 
 /**
  * Use these optional stylistic rules in overrides for test files.
@@ -41,10 +45,10 @@ const config: OxlintConfigOverrideEntry = {
 				],
 				ignoreTypeOfDescribeName: true,
 				mustNotMatch: {
-					describe: String.raw`\$(?:input|options)\b|%[jopO]`,
-					it: String.raw`^(?:(?:@[^\s\x60/]*/[^\s\x60]*(?:[\s\x60]|$))*(?:[^@]|@[^\s\x60/]*(?:[\s\x60]|$))){81,}|\$(?:input|options)\b|%[jopO]`,
+					describe: INVALID_TEST_PLACEHOLDER_PATTERN,
+					it: INVALID_TEST_TITLE_PATTERN,
 					/* oxlint-disable-next-line perfectionist/sort-objects */
-					test: String.raw`^(?:(?:@[^\s\x60/]*/[^\s\x60]*(?:[\s\x60]|$))*(?:[^@]|@[^\s\x60/]*(?:[\s\x60]|$))){81,}|\$(?:input|options)\b|%[jopO]`,
+					test: INVALID_TEST_TITLE_PATTERN,
 				},
 			},
 		],

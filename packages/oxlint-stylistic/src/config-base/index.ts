@@ -1,4 +1,5 @@
 import type { OxlintConfigBaseEntry } from '@standard-config/utilities/types';
+import { MOCK_IMPORT_PATTERN } from '@standard-config/utilities/constants';
 import resolvePlugin from '@standard-config/utilities/resolve-plugin';
 
 /**
@@ -26,12 +27,12 @@ const config: OxlintConfigBaseEntry = {
 				customGroups: [
 					{
 						groupName: 'mock-side-effect',
-						elementNamePattern: '^.*/_*(mocks)_*/.*$',
+						elementNamePattern: MOCK_IMPORT_PATTERN,
 						selector: 'side-effect',
 					},
 					{
 						groupName: 'mock',
-						elementNamePattern: '^.*/_*(mocks)_*/.*$',
+						elementNamePattern: MOCK_IMPORT_PATTERN,
 						selector: 'import',
 					},
 				],

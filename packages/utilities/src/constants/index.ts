@@ -20,6 +20,12 @@ export const GLOB_SET_TYPE_DEFINITIONS: OxlintConfigGlobSet = [
 	'**/*.test-d.{ts,tsx,cts,mts}',
 ];
 
+export const INVALID_TEST_PLACEHOLDER_PATTERN = String.raw`\$(?:input|options)\b|%[jopO]`;
+
+export const INVALID_TEST_TITLE_PATTERN = String.raw`^(?:(?:@[^\s\x60/]*/[^\s\x60]*(?:[\s\x60]|$))*(?:[^@]|@[^\s\x60/]*(?:[\s\x60]|$))){81,}|${INVALID_TEST_PLACEHOLDER_PATTERN}`;
+
+export const MOCK_IMPORT_PATTERN = '^.*/_*(mocks)_*/.*$';
+
 export const RESTRICTED_TYPES = {
 	'[]': true,
 	'null': true,

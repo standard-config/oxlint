@@ -40,6 +40,7 @@
 
 - **Rule diagnostics:** Check a reported diagnostic in a minimal Oxlint config with the same rule, options, and relevant plugins.
 - **Rule names:** Use the fully qualified `plugin/rule` name of each built-in rule from the installed Oxlint registry, with the plugin’s config spelling (for example, `eslint/no-shadow` and `jsx-a11y/alt-text`).
+- **Config constants:** Keep named constants for globs and rule settings in `@standard-config/utilities/constants`. Keep constants used only by a helper in that helper’s module.
 - **Rule coverage:** For the Oxlint version used to build the release, define every stable rule from each owned core plugin in the owning package’s base config, including disabled rules. Only `@standard-config/oxlint-stylistic` may select individual rules from another core plugin for its own ruleset. Configure each selected rule at warning or error severity.
 - **React override:** `@standard-config/oxlint-react` may override core’s `typescript/no-restricted-types` in its JSX and test file configs only when it can resolve core. See the [cross-package ownership rationale](.agents/PROJECT.md#cross-package-rule-ownership).
 - **Plugin declarations:** All core plugins in `@standard-config/oxlint-stylistic` are supplemental. In other packages, direct string entries in the base config’s `plugins` array declare owned core plugins and spreads declare supplemental plugins. See the [cross-package ownership rationale](.agents/PROJECT.md#cross-package-rule-ownership).

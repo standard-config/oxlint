@@ -6,6 +6,7 @@ import {
 	copyFileSync,
 	mkdirSync,
 	mkdtempSync,
+	renameSync,
 	rmSync,
 	symlinkSync,
 	writeFileSync,
@@ -77,7 +78,7 @@ const writePackageFixture = (
 	);
 	writeFileSync(
 		join(baseConfigPath, 'index.ts'),
-		`const config = {
+		`export default {
 	plugins: ['eslint'],
 	rules: {
 		'eslint/no-broken': 'error',
@@ -92,7 +93,7 @@ const writePackageFixture = (
 		mkdirSync(overridePath, { recursive: true });
 		writeFileSync(
 			join(overridePath, 'index.ts'),
-			`const config = {
+			`export default {
 	rules: {
 		'eslint/${overrideDirectory}': 'error',
 	},
@@ -112,10 +113,17 @@ const createTemporaryDirectory = (t: TestContext, prefix: string): string => {
 	return directory;
 };
 
+const TRACKED_PATHS = new Set([
+	'packages/tracked/package.json',
+	'packages/tracked/src/config-base/index.ts',
+	'packages/tracked/src/config-tracked/index.ts',
+]);
+
 const createInventoryFixture = (t: TestContext): string => {
 	const repositoryRoot = createTemporaryDirectory(t, 'inventory-');
 
 	writePackageFixture(repositoryRoot, 'tracked', [
+		'config-default',
 		'config-tracked',
 		'config-untracked',
 	]);
@@ -164,6 +172,27 @@ type Result = { status: number | null; stderr: string; stdout: string };
 
 const SCRIPT_PATH = fileURLToPath(new URL('inventory.ts', import.meta.url));
 
+const copyInventoryScript = (repositoryRoot: string): string => {
+	const scriptPath = join(repositoryRoot, 'inventory.ts');
+
+	copyFileSync(SCRIPT_PATH, scriptPath);
+	copyFileSync(
+		new URL('inventory.oxlintrc.json', import.meta.url),
+		join(repositoryRoot, 'inventory.oxlintrc.json')
+	);
+	symlinkSync(
+		fileURLToPath(new URL('../../../../node_modules', import.meta.url)),
+		join(repositoryRoot, 'node_modules'),
+		'junction'
+	);
+	writeFileSync(
+		join(repositoryRoot, 'pnpm-workspace.yaml'),
+		'packages: []\n'
+	);
+
+	return scriptPath;
+};
+
 const run = async (params: ReadonlyArray<string>): Promise<Result> =>
 	new Promise((resolve, reject) => {
 		const child = spawn(process.execPath, params);
@@ -190,12 +219,31 @@ void describe('inventory', { concurrency: true }, () => {
 		assert.equal(result.stderr, '');
 		assert.equal(
 			result.stdout.split('\n')[0],
-			'Usage: NODE_USE_ENV_PROXY=1 node .agents/skills/inventory/scripts/inventory.ts [--json] [--release-notes] [--tracked-only]'
+			'Usage: NODE_USE_ENV_PROXY=1 node .agents/skills/inventory/scripts/inventory.ts [--help] [--json] [--release-notes] [--tracked-only]'
 		);
 	});
 
-	void test('documents exactly the options the parser accepts', async () => {
-		const { stdout } = await run([SCRIPT_PATH, '--help']);
+	void test('lists every option in plain text without running commands or fetching notes', async () => {
+		const preload = `
+			import childProcess from 'node:child_process';
+			import { syncBuiltinESMExports } from 'node:module';
+
+			childProcess.spawnSync = () => process.exit(1);
+			globalThis.fetch = () => process.exit(1);
+			syncBuiltinESMExports();
+		`;
+		const { status, stderr, stdout } = await run([
+			'--import',
+			`data:text/javascript,${encodeURIComponent(preload)}`,
+			SCRIPT_PATH,
+			'--json',
+			'--help',
+			'--release-notes',
+		]);
+
+		assert.equal(status, 0);
+		assert.equal(stderr, '');
+
 		const [usage = '', ...lines] = stdout.split('\n');
 		const usageOptions = [...usage.matchAll(/\[(--[a-z-]+)\]/g)].map(
 			([, option]) => option
@@ -208,16 +256,22 @@ void describe('inventory', { concurrency: true }, () => {
 		assert.deepEqual(documented, [...OPTIONS]);
 	});
 
-	void test('rejects unknown arguments with status 2', async () => {
-		const result = await run([SCRIPT_PATH, '--foo']);
+	for (const params of [
+		['--foo'],
+		['--foo', '--help'],
+		['--help', '--foo'],
+	]) {
+		void test(`rejects \`${params.join(' ')}\` with status 2`, async () => {
+			const result = await run([SCRIPT_PATH, ...params]);
 
-		assert.equal(result.status, 2);
-		assert.equal(result.stdout, '');
-		assert.equal(
-			result.stderr,
-			'Rule inventory failed: Unknown argument: --foo\n'
-		);
-	});
+			assert.equal(result.status, 2);
+			assert.equal(result.stdout, '');
+			assert.equal(
+				result.stderr,
+				'Rule inventory failed: Unknown argument: --foo\n'
+			);
+		});
+	}
 
 	void test('parses and validates the Oxlint rule registry', () => {
 		assert.deepEqual(parseRuleRegistry(VALID_REGISTRY), {
@@ -287,26 +341,11 @@ void describe('inventory', { concurrency: true }, () => {
 
 	void test('finds installed rules without running the project config or using build outputs', async (t) => {
 		const repositoryRoot = createInventoryFixture(t);
-
-		const scriptPath = join(repositoryRoot, 'inventory.ts');
+		const scriptPath = copyInventoryScript(repositoryRoot);
 
 		writeFileSync(
 			join(repositoryRoot, 'packages/tracked/src/config-base/index.ts'),
-			"const config = { plugins: ['eslint', 'react'], rules: {} };\n"
-		);
-		copyFileSync(SCRIPT_PATH, scriptPath);
-		copyFileSync(
-			new URL('inventory.oxlintrc.json', import.meta.url),
-			join(repositoryRoot, 'inventory.oxlintrc.json')
-		);
-		symlinkSync(
-			fileURLToPath(new URL('../../../../node_modules', import.meta.url)),
-			join(repositoryRoot, 'node_modules'),
-			'junction'
-		);
-		writeFileSync(
-			join(repositoryRoot, 'pnpm-workspace.yaml'),
-			'packages: []\n'
+			"export default { plugins: ['eslint', 'react'], rules: {} };\n"
 		);
 		writeFileSync(
 			join(repositoryRoot, 'oxlint.config.ts'),
@@ -326,9 +365,67 @@ void describe('inventory', { concurrency: true }, () => {
 		assert.match(result.stdout, /react\/jsx-key/);
 	});
 
+	void test('reports syntax errors even when the config object is valid', async (t) => {
+		const repositoryRoot = createInventoryFixture(t);
+		const scriptPath = copyInventoryScript(repositoryRoot);
+		const path = 'packages/tracked/src/config-base/index.ts';
+
+		writeFileSync(
+			join(repositoryRoot, path),
+			"export default { plugins: ['eslint'], rules: {} };\nconst foo = ;\n"
+		);
+
+		const result = await run([scriptPath]);
+
+		assert.equal(result.status, 2);
+		assert.equal(result.stdout, '');
+		assert.equal(
+			result.stderr,
+			`Rule inventory failed: ${path}: Syntax error at 2:13. Expression expected.\n`
+		);
+	});
+
+	void test('requires a single default export expression', () => {
+		for (const source of [
+			'const config = {};',
+			'export = {};',
+			'export default {}; export default class Foo {}',
+			'export default {}; export default function foo() {}',
+			'export default {}; export default {};',
+			"export default {}; export * as default from './foo';",
+			'const foo = {}; export default {}; export { foo as default };',
+		]) {
+			assert.throws(
+				() => parseConfigSource(source),
+				{ message: 'Expected one `export default` expression.' },
+				source
+			);
+		}
+	});
+
+	void test('names the file when the default export cannot be resolved', (t) => {
+		const root = createStylisticFixture(
+			t,
+			'export default {};',
+			'const config = {}; export default build(config);'
+		);
+
+		assert.throws(
+			() =>
+				buildInventory({
+					registry: DISCOVERY_REGISTRY,
+					repositoryRoot: root,
+					version: '1.0.0',
+				}),
+			{
+				message: `${STYLISTIC_OVERRIDE_PATH}: Cannot resolve the default export to a local object literal.`,
+			}
+		);
+	});
+
 	void test('reads direct plugin entries alongside a conditional spread', () => {
 		const config = parseConfigSource(`
-		const config = {
+		export default {
 			plugins: [
 				'react',
 				...(includesCoreConfig() ? ['typescript'] as const : []),
@@ -354,7 +451,7 @@ void describe('inventory', { concurrency: true }, () => {
 	void test('recognizes disabled severities in rule settings and ignores rule options', () => {
 		const { disabledRules } = parseConfigSource(`
 			const disabled = 0 as const;
-			const config = {
+			export default {
 				rules: {
 					'eslint/a': 'allow',
 					'eslint/b': [disabled, { option: true }],
@@ -383,7 +480,9 @@ void describe('inventory', { concurrency: true }, () => {
 				'eslint/e': [...empty, 0],
 				'eslint/f': [...(selected ? ['error'] : empty), 'off'],
 			};
-			const config = { plugins, rules };
+			export const settings = { plugins, rules };
+			export { rules };
+			export default settings;
 		`);
 
 		assert.deepEqual(config.directPlugins, ['eslint']);
@@ -400,7 +499,7 @@ void describe('inventory', { concurrency: true }, () => {
 		const config = parseConfigSource(`
 			const base = { plugins: ['eslint'], rules: { 'eslint/a': 'off' } };
 			const override = { plugins: ['typescript'], rules: { 'typescript/b': 'warn' } };
-			const config = { ...base, ...override };
+			export default { ...base, ...override };
 		`);
 
 		assert.deepEqual(config, {
@@ -415,7 +514,7 @@ void describe('inventory', { concurrency: true }, () => {
 	void test('recognizes signed zero and evaluates literal boolean conditions', () => {
 		const config = parseConfigSource(`
 			const selected = true;
-			const config = { rules: {
+			export default { rules: {
 				'eslint/a': -0,
 				'eslint/b': [+0],
 				'eslint/c': selected ? 'warn' : 'off',
@@ -435,7 +534,7 @@ void describe('inventory', { concurrency: true }, () => {
 
 	void test('allows empty spread operands in conditional rule maps', () => {
 		const config = parseConfigSource(`
-			const config = { rules: {
+			export default { rules: {
 				...(selected ? { 'eslint/a': 'off' } : undefined),
 				...(selected ? null : { 'eslint/b': 'off' }),
 			} };
@@ -448,7 +547,7 @@ void describe('inventory', { concurrency: true }, () => {
 		assert.throws(
 			() =>
 				parseConfigSource(
-					"let plugins = ['eslint']; const config = { plugins };"
+					"let plugins = ['eslint']; export default { plugins };"
 				),
 			{
 				message:
@@ -461,7 +560,7 @@ void describe('inventory', { concurrency: true }, () => {
 		const config = parseConfigSource(`
 			let selected = true;
 			selected = false;
-			const config = { rules: { 'eslint/no-debugger': selected ? 'warn' : 'off' } };
+			export default { rules: { 'eslint/no-debugger': selected ? 'warn' : 'off' } };
 		`);
 
 		assert.deepEqual(config.disabledRules, ['eslint/no-debugger']);
@@ -471,7 +570,7 @@ void describe('inventory', { concurrency: true }, () => {
 		assert.throws(
 			() =>
 				parseConfigSource(
-					"const config = { rules: { [selected ? 'eslint/a' : 'eslint/b']: 'off' } };"
+					"export default { rules: { [selected ? 'eslint/a' : 'eslint/b']: 'off' } };"
 				),
 			{
 				message:
@@ -481,7 +580,7 @@ void describe('inventory', { concurrency: true }, () => {
 		assert.throws(
 			() =>
 				parseConfigSource(
-					'const config = { rules: { ...getRules() } };'
+					'export default { rules: { ...getRules() } };'
 				),
 			{
 				message:
@@ -507,7 +606,7 @@ void describe('inventory', { concurrency: true }, () => {
 		writePackageFixture(root, 'example', ['config-tests']);
 		writeFileSync(
 			join(root, base),
-			`const config = {
+			`export default {
 			plugins: ['eslint', 'typescript'],
 			rules: {
 				'@typescript-eslint/array-type': 'warn',
@@ -520,7 +619,7 @@ void describe('inventory', { concurrency: true }, () => {
 		);
 		writeFileSync(
 			join(root, override),
-			`const config = {
+			`export default {
 			rules: {
 				'eslint/no-shadow': 'error',
 				...(selected ? { 'eslint-plugin-typescript/array-type': 'off' } : {}),
@@ -569,8 +668,8 @@ void describe('inventory', { concurrency: true }, () => {
 	void test('reports borrowed rules missing their plugin in the base config', (t) => {
 		const root = createStylisticFixture(
 			t,
-			"const config = { plugins: ['vitest'], rules: { 'eslint/no-broken': 'error' } };",
-			"const config = { rules: { 'eslint/no-broken': 'warn' } };"
+			"export default { plugins: ['vitest'], rules: { 'eslint/no-broken': 'error' } };",
+			"export default { rules: { 'eslint/no-broken': 'warn' } };"
 		);
 		const report = buildInventory({
 			registry: DISCOVERY_REGISTRY,
@@ -589,20 +688,43 @@ void describe('inventory', { concurrency: true }, () => {
 		assert.throws(
 			() =>
 				parseConfigSource(
-					'const plugins = [...plugins]; const config = { plugins };'
+					'const plugins = [...plugins]; export default { plugins };'
 				),
 			{ message: 'Cannot read a circular plugins array.' }
 		);
 	});
 
-	void test('reports disabled borrowed rules in stylistic base and file overrides', (t) => {
+	void test('reports borrowed rules disabled in the default export', (t) => {
 		const root = createStylisticFixture(
 			t,
 			`const config = {
 				plugins: ['eslint'],
+				rules: { 'eslint/no-broken': 'error' },
+			};
+			export default { ...config, rules: { 'eslint/no-broken': 'off' } };`,
+			'const config = { rules: {} }; export default config;'
+		);
+
+		const report = buildInventory({
+			registry: DISCOVERY_REGISTRY,
+			repositoryRoot: root,
+			version: '1.0.0',
+		});
+
+		assert.equal(report.hasErrors, true);
+		assert.deepEqual(report.packages[0]?.disabledBorrowedRules, [
+			{ configPath: STYLISTIC_BASE_PATH, rule: 'eslint/no-broken' },
+		]);
+	});
+
+	void test('reports disabled borrowed rules in stylistic base and file overrides', (t) => {
+		const root = createStylisticFixture(
+			t,
+			`export default {
+				plugins: ['eslint'],
 				rules: { 'eslint/no-broken': 'allow', 'stylistic/custom': 'off' },
 			};`,
-			"const config = { rules: { 'eslint/no-broken': [0] } };"
+			"export default { rules: { 'eslint/no-broken': [0] } };"
 		);
 
 		const report = buildInventory({
@@ -623,8 +745,8 @@ void describe('inventory', { concurrency: true }, () => {
 	void test('doesn’t treat `off` in borrowed rule options as disabling the rule', (t) => {
 		const root = createStylisticFixture(
 			t,
-			"const config = { plugins: ['eslint'] };",
-			"const config = { rules: { 'eslint/no-broken': ['warn', { option: 'off' }] } };"
+			"export default { plugins: ['eslint'] };",
+			"export default { rules: { 'eslint/no-broken': ['warn', { option: 'off' }] } };"
 		);
 
 		const report = buildInventory({
@@ -639,8 +761,8 @@ void describe('inventory', { concurrency: true }, () => {
 	void test('ignores disabled rules from scoped JS plugins in stylistic configs', (t) => {
 		const root = createStylisticFixture(
 			t,
-			"const config = { plugins: ['eslint'], rules: { '@typescript-eslint/custom/plugin-rule': 'off' } };",
-			'const config = { rules: {} };'
+			"export default { plugins: ['eslint'], rules: { '@typescript-eslint/custom/plugin-rule': 'off' } };",
+			'export default { rules: {} };'
 		);
 
 		const report = buildInventory({
@@ -666,8 +788,8 @@ void describe('inventory', { concurrency: true }, () => {
 	void test('rejects a borrowed rule whose severity can’t be determined', (t) => {
 		const root = createStylisticFixture(
 			t,
-			"const config = { plugins: ['eslint'] };",
-			"let severity = 'off'; const config = { rules: { 'eslint/no-broken': severity } };"
+			"export default { plugins: ['eslint'] };",
+			"let severity = 'off'; export default { rules: { 'eslint/no-broken': severity } };"
 		);
 
 		assert.throws(
@@ -686,8 +808,8 @@ void describe('inventory', { concurrency: true }, () => {
 	void test('reports the repository-relative config path when `plugins` is a function call', (t) => {
 		const root = createStylisticFixture(
 			t,
-			"const config = { plugins: ['eslint'] };",
-			'const config = { plugins: getPlugins() };'
+			"export default { plugins: ['eslint'] };",
+			'export default { plugins: getPlugins() };'
 		);
 
 		assert.throws(
@@ -735,21 +857,21 @@ void describe('inventory', { concurrency: true }, () => {
 		);
 		writeFileSync(
 			join(root, base),
-			"const config = { plugins: [...['typescript']] };"
+			"export default { plugins: [...['typescript']] };"
 		);
 		writeFileSync(
 			join(root, jsx),
-			`const config = { rules: { ...(hasCore() ? { '${restricted}': ['error', {}] } : {}) } };`
+			`export default { rules: { ...(hasCore() ? { '${restricted}': ['error', {}] } : {}) } };`
 		);
 		writeFileSync(
 			join(root, tests),
-			`const config = { rules: { '${restricted}': 'off' } };`
+			`export default { rules: { '${restricted}': 'off' } };`
 		);
-		writeFileSync(join(root, other), 'const config = { rules: {} };');
+		writeFileSync(join(root, other), 'export default { rules: {} };');
 
 		assert.equal(buildInventory(options).hasErrors, false);
 
-		writeFileSync(join(root, base), 'const config = { plugins: [] };');
+		writeFileSync(join(root, base), 'export default { plugins: [] };');
 		assert.deepEqual(
 			buildInventory(options).packages[0]?.undeclaredRulePlugins,
 			[
@@ -760,15 +882,15 @@ void describe('inventory', { concurrency: true }, () => {
 
 		writeFileSync(
 			join(root, base),
-			`const config = { rules: { '${restricted}': 'error' } };`
+			`export default { rules: { '${restricted}': 'error' } };`
 		);
 		writeFileSync(
 			join(root, jsx),
-			`const config = { rules: { '${restricted}': 'error', '@typescript-eslint/no-restricted-types': 'off', 'eslint/no-broken': 'warn' } };`
+			`export default { rules: { '${restricted}': 'error', '@typescript-eslint/no-restricted-types': 'off', 'eslint/no-broken': 'warn' } };`
 		);
 		writeFileSync(
 			join(root, other),
-			`const config = { rules: { '${restricted}': 'warn' } };`
+			`export default { rules: { '${restricted}': 'warn' } };`
 		);
 
 		const report = buildInventory(options);
@@ -940,6 +1062,55 @@ void describe('inventory', { concurrency: true }, () => {
 		});
 	}
 
+	for (const path of [
+		'packages',
+		'packages/tracked',
+		'packages/tracked/src',
+		'packages/tracked/src/config-base',
+		'packages/tracked/src/config-tracked',
+		...TRACKED_PATHS,
+	].toSorted()) {
+		void test(`rejects a symbolic link at \`${path}\``, (t) => {
+			const repositoryRoot = createInventoryFixture(t);
+			const link = join(repositoryRoot, path);
+			const target = join(repositoryRoot, 'untracked');
+
+			renameSync(link, target);
+			symlinkSync(target, link, TRACKED_PATHS.has(path) ? 'file' : 'dir');
+
+			for (const scope of [{}, { trackedPaths: TRACKED_PATHS }]) {
+				assert.throws(
+					() =>
+						buildInventory({
+							registry: DISCOVERY_REGISTRY,
+							repositoryRoot,
+							version: '1.0.0',
+							...scope,
+						}),
+					{ message: `Unexpected symbolic link at ${path}` }
+				);
+			}
+		});
+	}
+
+	void test('rejects a missing tracked manifest', (t) => {
+		const repositoryRoot = createInventoryFixture(t);
+		const path = 'packages/tracked/package.json';
+
+		rmSync(join(repositoryRoot, path));
+
+		assert.throws(
+			() =>
+				buildInventory({
+					registry: DISCOVERY_REGISTRY,
+					repositoryRoot,
+					trackedPaths: TRACKED_PATHS,
+					version: '1.0.0',
+				}),
+			{ message: `Missing tracked file at ${path}` }
+		);
+	});
+
 	void test('limits the inventory to tracked packages and overrides', (t) => {
 		const repositoryRoot = createInventoryFixture(t);
 
@@ -947,9 +1118,8 @@ void describe('inventory', { concurrency: true }, () => {
 			registry: DISCOVERY_REGISTRY,
 			repositoryRoot,
 			trackedPaths: new Set([
-				'packages/tracked/package.json',
-				'packages/tracked/src/config-base/index.ts',
-				'packages/tracked/src/config-tracked/index.ts',
+				...TRACKED_PATHS,
+				'packages/tracked/src/config-default/index.ts',
 			]),
 			version: '1.0.0',
 		});
@@ -968,6 +1138,50 @@ void describe('inventory', { concurrency: true }, () => {
 				rule: 'eslint/config-tracked',
 			},
 		]);
+	});
+
+	void test('skips invalid manifests in packages without a base config', (t) => {
+		const repositoryRoot = createInventoryFixture(t);
+		const packagePath = join(repositoryRoot, 'packages', 'helper');
+
+		mkdirSync(join(repositoryRoot, 'packages/other/package.json'), {
+			recursive: true,
+		});
+		mkdirSync(packagePath);
+		symlinkSync(
+			join(repositoryRoot, 'packages/tracked/package.json'),
+			join(packagePath, 'package.json'),
+			'file'
+		);
+
+		const report = buildInventory({
+			registry: DISCOVERY_REGISTRY,
+			repositoryRoot,
+			version: '1.0.0',
+		});
+
+		assert.deepEqual(
+			report.packages.map(({ packageName }) => packageName),
+			['@test/tracked', '@test/untracked']
+		);
+	});
+
+	void test('rejects a directory in place of a config during filesystem discovery', (t) => {
+		const repositoryRoot = createInventoryFixture(t);
+		const path = 'packages/tracked/src/config-tracked/index.ts';
+
+		rmSync(join(repositoryRoot, path));
+		mkdirSync(join(repositoryRoot, path));
+
+		assert.throws(
+			() =>
+				buildInventory({
+					registry: DISCOVERY_REGISTRY,
+					repositoryRoot,
+					version: '1.0.0',
+				}),
+			{ message: `Expected a regular file at ${path}` }
+		);
 	});
 
 	void test('discovers packages and overrides from the filesystem by default', (t) => {

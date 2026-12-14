@@ -37,11 +37,14 @@ Selecting a symbolic link doesn’t select its target. Dereference it only when 
 
 ## Run Inventory Checks
 
+The detector checks each direct subdirectory of `packages/` that contains both `package.json` and `src/config-base/index.ts`. It reads other `src/config-*/index.ts` files as overrides, except for `src/config-default/index.ts`. With `--tracked-only`, only Git-tracked paths qualify. The detector reads their working tree contents.
+
 1. From the repository root, run the canonical detector in the selected mode.
     - For a standalone audit or inspection with default scope, run `NODE_USE_ENV_PROXY=1 node .agents/skills/inventory/scripts/inventory.ts --tracked-only --release-notes`.
     - For explicitly scoped audits, use a detector mode only when its complete input set is authorized. The detector has no path selector. Omitting `--tracked-only` includes matching ignored and untracked files under `packages`. If neither mode fits the authorized scope and security exclusions, report the limitation and stop rather than widening the audit or entering repair.
     - For repairs, use the [repair inventory invocation](repair-workflow.md#run-repair-inventory).
-    - Add `--json` to any invocation for machine-readable output on stdout. The JSON object contains `report` and, when release notes are requested, either `releaseNotes` or `releaseNotesError`. Exit codes are unchanged.
+    - Add `--json` for machine-readable output on stdout. The JSON object contains `report` and, when release notes are requested, either `releaseNotes` or `releaseNotesError`. Exit codes are unchanged.
+    - With `--help`, the detector validates all arguments, prints plain-text help to stdout even with `--json`, and exits with code `0` without running the inventory or fetching release notes. Unknown arguments still produce exit code `2`.
 2. Classify the result according to the selected workflow.
     - Exit code `0` with a complete report means the inventory is clean.
     - Exit code `1` with a complete report means the inventory completed with findings. Report them in an audit, or continue into repair in the explicit repair workflow.
@@ -51,7 +54,7 @@ The inventory matches configured built-in rule names exactly against the install
 
 The raw registry’s `Enabled?` column reflects the bundled empty config, not package policy. The detector ignores that column and reads configured rules directly from package source files.
 
-The inventory describes declarative source. It reads object and tuple literals, local constant initializers, spreads, and conditional expressions without executing the config. For an unresolved condition in a spread or setting, it considers both branches. Diagnostics name the affected file when the detector cannot read a config object, property, or `plugins` array. They also name the file when the severity of a borrowed Stylistic rule is unclear. Values assembled through mutation or other executable logic require separate inspection.
+Each config must have one `export default` expression that resolves to a local object literal. The detector reads object and tuple literals, local constant initializers, spreads, and conditional expressions without executing the config. For an unresolved condition in a spread or setting, it considers both branches. Diagnostics name the affected file when the detector cannot resolve the default export or read a property or `plugins` array. They also name the file when the severity of a borrowed Stylistic rule is unclear. Values assembled through mutation or other executable logic require separate inspection.
 
 Release notes provide context only. Request them only on the initial run through `--release-notes`, which makes the detector query the unauthenticated GitHub API at `api.github.com`. A release fetch warning doesn’t invalidate an otherwise complete offline audit.
 

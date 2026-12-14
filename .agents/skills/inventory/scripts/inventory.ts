@@ -1,16 +1,22 @@
+import type { Stats } from 'node:fs';
 import type TypeScript from 'typescript';
 import { spawnSync } from 'node:child_process';
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { existsSync, lstatSync, readdirSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { dirname, join, relative, resolve } from 'node:path';
+import { dirname, join, relative, resolve, sep } from 'node:path';
 import process from 'node:process';
 
 const RELEASE_TIMEOUT_MS = 15_000;
 const SCRIPT_DIRECTORY = import.meta.dirname;
 
-// List these exact options in usage and help. Handle `--help` separately.
-export const OPTIONS = ['--json', '--release-notes', '--tracked-only'] as const;
+export const OPTIONS = [
+	'--help',
+	'--json',
+	'--release-notes',
+	'--tracked-only',
+] as const;
 
+let syntaxChecker: TypeScript.Program;
 let ts: typeof TypeScript;
 
 // Load TypeScript on demand so the CLI can report a missing installation.
@@ -18,6 +24,9 @@ export const loadTypeScript = async (): Promise<void> => {
 	const module = await import('typescript');
 
 	ts = module.default;
+
+	// Check the parsed source in isolation, without loading imports or ambient types.
+	syntaxChecker = ts.createProgram([], { noLib: true, types: [] });
 };
 
 // Find the repository root by searching upward from the given path.
@@ -26,7 +35,9 @@ const findRepositoryRoot = (startPath: string): string => {
 
 	while (true) {
 		if (
-			existsSync(join(currentPath, 'packages')) &&
+			lstatSync(join(currentPath, 'packages'), {
+				throwIfNoEntry: false,
+			}) &&
 			existsSync(join(currentPath, 'pnpm-workspace.yaml'))
 		) {
 			return currentPath;
@@ -575,6 +586,38 @@ const getRuleSettings = (
 	return settings;
 };
 
+// Count competing default exports even when only one is an expression.
+const isConfigExport = (statement: TypeScript.Statement): boolean => {
+	if (ts.isExportDeclaration(statement)) {
+		const { exportClause, isTypeOnly } = statement;
+
+		if (!exportClause || isTypeOnly) {
+			return false;
+		}
+
+		if (ts.isNamespaceExport(exportClause)) {
+			return exportClause.name.text === 'default';
+		}
+
+		return exportClause.elements.some(
+			(entry) => !entry.isTypeOnly && entry.name.text === 'default'
+		);
+	}
+
+	if (
+		ts.isClassDeclaration(statement) ||
+		ts.isFunctionDeclaration(statement)
+	) {
+		return (
+			statement.modifiers?.some(
+				(modifier) => modifier.kind === ts.SyntaxKind.DefaultKeyword
+			) ?? false
+		);
+	}
+
+	return ts.isExportAssignment(statement);
+};
+
 // Read direct plugin entries and rule settings without evaluating the config.
 export const parseConfigSource = (
 	sourceText: string,
@@ -587,17 +630,43 @@ export const parseConfigSource = (
 		true,
 		ts.ScriptKind.TS
 	);
-	const variables = collectVariables(sourceFile);
-	const configInitializer = variables.get('config');
+	const [error] = syntaxChecker.getSyntacticDiagnostics(sourceFile);
 
-	if (!configInitializer) {
-		throw new Error(`Could not find a \`config\` declaration.`);
+	if (error) {
+		const { character, line } = sourceFile.getLineAndCharacterOfPosition(
+			error.start
+		);
+		const message = ts.flattenDiagnosticMessageText(
+			error.messageText,
+			'\n'
+		);
+
+		throw new Error(
+			`Syntax error at ${line + 1}:${character + 1}. ${message}`
+		);
 	}
 
-	const configExpression = resolveExpression(configInitializer, variables);
+	const [assignment, other] = sourceFile.statements.filter(isConfigExport);
+
+	if (
+		!assignment ||
+		other !== undefined ||
+		!ts.isExportAssignment(assignment) ||
+		assignment.isExportEquals
+	) {
+		throw new Error('Expected one `export default` expression.');
+	}
+
+	const variables = collectVariables(sourceFile);
+	const configExpression = resolveExpression(
+		assignment.expression,
+		variables
+	);
 
 	if (!ts.isObjectLiteralExpression(configExpression)) {
-		throw new Error(`The \`config\` declaration is not an object.`);
+		throw new Error(
+			'Cannot resolve the default export to a local object literal.'
+		);
 	}
 
 	const properties: ObjectProperties = new Map();
@@ -929,6 +998,63 @@ const readPackageName = (packagePath: string): string => {
 	return packageJson.name;
 };
 
+// Check each component because `lstat` follows links in parent directories.
+const findInventoryEntry = (
+	repositoryRoot: string,
+	path: string
+): Stats | undefined => {
+	let current = repositoryRoot;
+
+	for (const part of relative(repositoryRoot, dirname(path)).split(sep)) {
+		current = join(current, part);
+		const entry = lstatSync(current, { throwIfNoEntry: false });
+
+		if (entry?.isSymbolicLink()) {
+			throw new Error(
+				`Unexpected symbolic link at ${getRepositoryRelativePath(repositoryRoot, current)}`
+			);
+		}
+
+		if (!entry?.isDirectory()) {
+			return undefined;
+		}
+	}
+
+	return lstatSync(path, { throwIfNoEntry: false });
+};
+
+// Require a regular file once discovery selects a manifest or config.
+const checkInventoryFile = (
+	repositoryRoot: string,
+	path: string,
+	entry: Stats
+): void => {
+	if (entry.isSymbolicLink()) {
+		throw new Error(
+			`Unexpected symbolic link at ${getRepositoryRelativePath(repositoryRoot, path)}`
+		);
+	}
+
+	if (!entry.isFile()) {
+		throw new Error(
+			`Expected a regular file at ${getRepositoryRelativePath(repositoryRoot, path)}`
+		);
+	}
+};
+
+// Let each discovery mode decide how to handle missing files.
+const hasInventoryFile = (repositoryRoot: string, path: string): boolean => {
+	const entry = findInventoryEntry(repositoryRoot, path);
+
+	if (!entry) {
+		return false;
+	}
+
+	checkInventoryFile(repositoryRoot, path, entry);
+
+	return true;
+};
+
 // Find package manifests, base configs, and overrides in the working tree.
 const discoverFilesystemPackageFiles = (
 	repositoryRoot: string
@@ -936,34 +1062,36 @@ const discoverFilesystemPackageFiles = (
 	const packagesPath = join(repositoryRoot, 'packages');
 	const packageFiles: PackageFiles[] = [];
 
-	for (const packageEntry of readdirSync(packagesPath, {
-		withFileTypes: true,
-	}).toSorted((left, right) => left.name.localeCompare(right.name))) {
-		if (!packageEntry.isDirectory()) {
-			continue;
-		}
+	if (lstatSync(packagesPath).isSymbolicLink()) {
+		throw new Error('Unexpected symbolic link at packages');
+	}
 
-		const packagePath = join(packagesPath, packageEntry.name);
+	const packageNames = readdirSync(packagesPath).toSorted((left, right) =>
+		left.localeCompare(right)
+	);
+
+	for (const packageName of packageNames) {
+		const packagePath = join(packagesPath, packageName);
 		const packageJsonPath = join(packagePath, 'package.json');
 		const sourcePath = join(packagePath, 'src');
 		const baseConfigPath = join(sourcePath, 'config-base', 'index.ts');
+		const manifest = findInventoryEntry(repositoryRoot, packageJsonPath);
 
-		if (!existsSync(packageJsonPath) || !existsSync(baseConfigPath)) {
+		if (!manifest || !hasInventoryFile(repositoryRoot, baseConfigPath)) {
 			continue;
 		}
 
-		const overrideConfigPaths = readdirSync(sourcePath, {
-			withFileTypes: true,
-		})
+		checkInventoryFile(repositoryRoot, packageJsonPath, manifest);
+
+		const overrideConfigPaths = readdirSync(sourcePath)
 			.filter(
-				(entry) =>
-					entry.isDirectory() &&
-					entry.name.startsWith('config-') &&
-					entry.name !== 'config-base' &&
-					entry.name !== 'config-default'
+				(name) =>
+					name.startsWith('config-') &&
+					name !== 'config-base' &&
+					name !== 'config-default'
 			)
-			.map((entry) => join(sourcePath, entry.name, 'index.ts'))
-			.filter(existsSync)
+			.map((name) => join(sourcePath, name, 'index.ts'))
+			.filter((path) => hasInventoryFile(repositoryRoot, path))
 			.toSorted();
 
 		packageFiles.push({
@@ -1034,25 +1162,29 @@ const discoverTrackedPackageFiles = (
 					remainingSegments.length === 0
 				);
 			})
-			.map((trackedPath) =>
-				join(repositoryRoot, ...trackedPath.split('/'))
-			)
+			.map((trackedPath) => join(repositoryRoot, trackedPath))
 			.toSorted();
 
+		const baseConfigPath = join(repositoryRoot, baseConfigRelativePath);
+		const packageJsonPath = join(repositoryRoot, packageJsonRelativePath);
+
+		for (const path of [
+			packageJsonPath,
+			baseConfigPath,
+			...overrideConfigPaths,
+		]) {
+			if (!hasInventoryFile(repositoryRoot, path)) {
+				throw new Error(
+					`Missing tracked file at ${getRepositoryRelativePath(repositoryRoot, path)}`
+				);
+			}
+		}
+
 		packageFiles.push({
-			baseConfigPath: join(
-				repositoryRoot,
-				...baseConfigRelativePath.split('/')
-			),
+			baseConfigPath,
 			overrideConfigPaths,
-			packageJsonPath: join(
-				repositoryRoot,
-				...packageJsonRelativePath.split('/')
-			),
-			packagePath: join(
-				repositoryRoot,
-				...packageRelativePath.split('/')
-			),
+			packageJsonPath,
+			packagePath: join(repositoryRoot, packageRelativePath),
 		});
 	}
 
@@ -1281,7 +1413,7 @@ export const fetchReleaseNotes = async (
 	};
 };
 
-// Parse inventory flags and display usage for `--help`.
+// Validate every argument so `--help` cannot hide an unknown flag.
 const parseCliOptions = (arguments_: string[]): CliOptions => {
 	const options: CliOptions = {
 		help: false,
@@ -1291,29 +1423,6 @@ const parseCliOptions = (arguments_: string[]): CliOptions => {
 	};
 
 	for (const argument of arguments_) {
-		if (argument === '--help') {
-			options.help = true;
-			process.stdout.write(
-				[
-					'Usage: NODE_USE_ENV_PROXY=1 node .agents/skills/inventory/scripts/inventory.ts [--json] [--release-notes] [--tracked-only]',
-					'',
-					'Audit Oxlint core rule coverage, base/override parity, and borrowed rule settings.',
-					'',
-					'  --json           Print machine-readable audit output.',
-					'  --release-notes  Fetch release notes. Failures are non-fatal.',
-					'  --tracked-only   Restrict package and override discovery to Git-tracked working tree files.',
-					'',
-					'Exit statuses:',
-					'  0  No findings, or help was displayed.',
-					'  1  The inventory reports findings.',
-					'  2  Invalid arguments or a failed inventory, reported on standard error after `Rule inventory failed:`.',
-					'',
-				].join('\n')
-			);
-			process.exitCode = 0;
-			return options;
-		}
-
 		const option = OPTIONS.find((candidate) => candidate === argument);
 
 		if (option === undefined) {
@@ -1321,6 +1430,10 @@ const parseCliOptions = (arguments_: string[]): CliOptions => {
 		}
 
 		switch (option) {
+			case '--help':
+				options.help = true;
+				break;
+
 			case '--json':
 				options.json = true;
 				break;
@@ -1444,6 +1557,24 @@ const main = async (): Promise<void> => {
 	const options = parseCliOptions(process.argv.slice(2));
 
 	if (options.help) {
+		process.stdout.write(
+			[
+				'Usage: NODE_USE_ENV_PROXY=1 node .agents/skills/inventory/scripts/inventory.ts [--help] [--json] [--release-notes] [--tracked-only]',
+				'',
+				'Audit Oxlint core rule coverage, base/override parity, and borrowed rule settings.',
+				'',
+				'  --help           Print plain-text help and exit after validating all arguments.',
+				'  --json           Print machine-readable audit output.',
+				'  --release-notes  Fetch release notes. Failures are non-fatal.',
+				'  --tracked-only   Restrict package and override discovery to Git-tracked working tree files.',
+				'',
+				'Exit statuses:',
+				'  0  No findings, or help was displayed.',
+				'  1  The inventory reports findings.',
+				'  2  Invalid arguments or a failed inventory, reported on standard error after `Rule inventory failed:`.',
+				'',
+			].join('\n')
+		);
 		return;
 	}
 

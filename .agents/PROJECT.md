@@ -104,7 +104,7 @@ Passing the result of `defineConfig()` back on its own produces the same config.
 
 JavaScript and TypeScript configs can use either supplemental config on its own by re-exporting its default config or passing it to Oxlint’s `extends`. When callers assemble the [named exports](#public-exports) themselves, the limitations depend on which configs they include.
 
-`@standard-config/oxlint-stylistic` enables `import`, `unicorn`, and `vitest` for selected rules. Without core’s explicit settings, Oxlint’s default `correctness` category enables additional rules at `warn`, including `vitest/no-disabled-tests`. Disabling the category would also suppress default warnings from other enabled plugins.
+`@standard-config/oxlint-stylistic` enables `import`, `typescript`, `unicorn`, and `vitest` for selected rules. Without core’s explicit settings, Oxlint’s default `correctness` category enables additional rules at `warn`, including `vitest/no-disabled-tests`. Disabling the category would also suppress default warnings from other enabled plugins.
 
 When `@standard-config/oxlint-react` can [resolve core](#cross-package-rule-ownership), its base config declares the `typescript` plugin even if the caller uses React alone. For a direct re-export, adding the plugin also enables its default `correctness` warnings. With `extends`, Oxlint already enables `typescript` when the main config omits `plugins`.
 

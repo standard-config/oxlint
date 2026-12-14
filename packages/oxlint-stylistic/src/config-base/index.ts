@@ -8,6 +8,7 @@ const config: OxlintConfigBaseEntry = {
 	plugins: [
 		/* prettier-ignore */
 		'import',
+		'typescript',
 		'unicorn',
 		'vitest',
 	],

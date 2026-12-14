@@ -149,9 +149,8 @@ import { defineConfig } from '@standard-config/oxlint';
 export default defineConfig({
     plugins: ['nextjs'],
     categories: {
-        // Only applies to `next/*` rules
+        // Only applies to `nextjs/*` rules
         correctness: 'error',
-        suspicious: 'warn',
     },
 });
 ```

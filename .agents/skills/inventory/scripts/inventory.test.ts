@@ -343,6 +343,7 @@ void describe('inventory', { concurrency: true }, () => {
 	`);
 
 		assert.deepEqual(config, {
+			declaredPlugins: ['react', 'typescript'],
 			directPlugins: ['react'],
 			disabledRules: ['typescript/no-restricted-types'],
 			rules: ['react/button-has-type', 'typescript/no-restricted-types'],
@@ -403,6 +404,7 @@ void describe('inventory', { concurrency: true }, () => {
 		`);
 
 		assert.deepEqual(config, {
+			declaredPlugins: ['typescript'],
 			directPlugins: ['typescript'],
 			disabledRules: [],
 			rules: ['typescript/b'],
@@ -564,6 +566,35 @@ void describe('inventory', { concurrency: true }, () => {
 		);
 	});
 
+	void test('reports borrowed rules missing their plugin in the base config', (t) => {
+		const root = createStylisticFixture(
+			t,
+			"const config = { plugins: ['vitest'], rules: { 'eslint/no-broken': 'error' } };",
+			"const config = { rules: { 'eslint/no-broken': 'warn' } };"
+		);
+		const report = buildInventory({
+			registry: DISCOVERY_REGISTRY,
+			repositoryRoot: root,
+			version: '1.0.0',
+		});
+
+		assert.equal(report.hasErrors, true);
+		assert.deepEqual(report.packages[0]?.undeclaredRulePlugins, [
+			{ configPath: STYLISTIC_BASE_PATH, rule: 'eslint/no-broken' },
+			{ configPath: STYLISTIC_OVERRIDE_PATH, rule: 'eslint/no-broken' },
+		]);
+	});
+
+	void test('rejects circular plugin spreads', () => {
+		assert.throws(
+			() =>
+				parseConfigSource(
+					'const plugins = [...plugins]; const config = { plugins };'
+				),
+			{ message: 'Cannot read a circular plugins array.' }
+		);
+	});
+
 	void test('reports disabled borrowed rules in stylistic base and file overrides', (t) => {
 		const root = createStylisticFixture(
 			t,
@@ -717,6 +748,15 @@ void describe('inventory', { concurrency: true }, () => {
 		writeFileSync(join(root, other), 'const config = { rules: {} };');
 
 		assert.equal(buildInventory(options).hasErrors, false);
+
+		writeFileSync(join(root, base), 'const config = { plugins: [] };');
+		assert.deepEqual(
+			buildInventory(options).packages[0]?.undeclaredRulePlugins,
+			[
+				{ configPath: jsx, rule: restricted },
+				{ configPath: tests, rule: restricted },
+			]
+		);
 
 		writeFileSync(
 			join(root, base),

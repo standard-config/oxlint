@@ -60,6 +60,7 @@ type CliOptions = {
 };
 
 type ConfigSource = {
+	declaredPlugins: string[];
 	directPlugins: string[];
 	disabledRules: string[];
 	rules: string[];
@@ -94,6 +95,7 @@ type PackageInventory = {
 	packageName: string;
 	packagePath: string;
 	stableRuleCount: number;
+	undeclaredRulePlugins: RuleLocation[];
 	unexpectedBorrowedRules: RuleLocation[];
 	unrecognizedOwnedPlugins: string[];
 	unsupportedConfiguredRules: RuleLocation[];
@@ -310,34 +312,61 @@ const resolveExpression = (
 	return resolveExpression(initializer, variables, seenIdentifiers);
 };
 
-// Collect direct plugin names. Spreads can add supplemental plugins.
-const collectDirectStringArrayEntries = (
+// Spreads declare plugins without transferring ownership of their rules.
+const collectPlugins = (
 	expression: TypeScript.Expression,
-	variables: ReadonlyMap<string, TypeScript.Expression>
-): string[] => {
-	const resolvedExpression = resolveExpression(expression, variables);
+	variables: ReadonlyMap<string, TypeScript.Expression>,
+	declared: Set<string>,
+	direct?: Set<string>,
+	seen = new Set<TypeScript.Expression>()
+): void => {
+	const plugins = resolveExpression(expression, variables);
 
-	if (!ts.isArrayLiteralExpression(resolvedExpression)) {
+	if (seen.has(plugins)) {
+		throw new Error('Cannot read a circular plugins array.');
+	}
+
+	seen.add(plugins);
+
+	if (ts.isConditionalExpression(plugins)) {
+		collectPlugins(
+			plugins.whenTrue,
+			variables,
+			declared,
+			direct,
+			new Set(seen)
+		);
+		collectPlugins(plugins.whenFalse, variables, declared, direct, seen);
+		return;
+	}
+
+	if (!ts.isArrayLiteralExpression(plugins)) {
 		throw new Error(
 			'Cannot read the plugins array. Use a local array literal.'
 		);
 	}
 
-	const values: string[] = [];
-
-	for (const element of resolvedExpression.elements) {
+	for (const element of plugins.elements) {
 		const resolvedElement = unwrapExpression(element);
 
 		if (ts.isStringLiteralLike(resolvedElement)) {
-			values.push(resolvedElement.text);
-		} else if (!ts.isSpreadElement(resolvedElement)) {
+			const name = normalizePluginName(resolvedElement.text);
+			declared.add(name);
+			direct?.add(name);
+		} else if (ts.isSpreadElement(resolvedElement)) {
+			collectPlugins(
+				resolvedElement.expression,
+				variables,
+				declared,
+				undefined,
+				new Set(seen)
+			);
+		} else {
 			throw new Error(
 				'Cannot read the plugins array. Use direct string entries or spreads.'
 			);
 		}
 	}
-
-	return values;
 };
 
 // Find possible scalar severities, following only the first value of each rule
@@ -573,15 +602,11 @@ export const parseConfigSource = (
 
 	const properties: ObjectProperties = new Map();
 	collectObjectProperties(configExpression, variables, properties);
+	const declaredPlugins = new Set<string>();
 	const directPlugins = new Set<string>();
 
 	for (const plugins of properties.get('plugins') ?? []) {
-		for (const plugin of collectDirectStringArrayEntries(
-			plugins,
-			variables
-		)) {
-			directPlugins.add(normalizePluginName(plugin));
-		}
+		collectPlugins(plugins, variables, declaredPlugins, directPlugins);
 	}
 
 	const disabledRules = new Set<string>();
@@ -601,6 +626,7 @@ export const parseConfigSource = (
 	}
 
 	return {
+		declaredPlugins: [...declaredPlugins].toSorted(),
 		directPlugins: [...directPlugins].toSorted(),
 		disabledRules: [...disabledRules].toSorted(),
 		rules: [...rules].toSorted(),
@@ -856,9 +882,7 @@ const runOxlint: RunOxlint = (arguments_) => {
 
 // Extract the installed version from Oxlint’s CLI output.
 const parseOxlintVersion = (output: string): string => {
-	const version = /(?:Version:\s*)?(\d+\.\d+\.\d+(?:-[\w.-]+)?)/.exec(
-		output
-	)?.[1];
+	const version = /\d+\.\d+\.\d+(?:-[\w.-]+)?/.exec(output)?.[0];
 
 	if (!version) {
 		throw new Error(
@@ -1083,6 +1107,7 @@ export const buildInventory = ({
 		const missingBaseRulesForOverrides: RuleLocation[] = [];
 		const unsupportedConfiguredRules: RuleLocation[] = [];
 		const disabledBorrowedRules: RuleLocation[] = [];
+		const undeclaredRulePlugins: RuleLocation[] = [];
 		const unexpectedBorrowedRules: RuleLocation[] = [];
 		const configs = [baseConfigPath, ...overrideConfigPaths];
 
@@ -1117,6 +1142,26 @@ export const buildInventory = ({
 				}
 
 				if (!ownedPluginSet.has(source)) {
+					const allowed =
+						isStylistic ||
+						(permitsReactTypeOverride &&
+							rule === 'typescript/no-restricted-types');
+
+					if (!allowed) {
+						unexpectedBorrowedRules.push({
+							configPath: relativeConfigPath,
+							rule,
+						});
+						continue;
+					}
+
+					if (!baseConfig.declaredPlugins.includes(source)) {
+						undeclaredRulePlugins.push({
+							configPath: relativeConfigPath,
+							rule,
+						});
+					}
+
 					if (isStylistic) {
 						if (config.disabledRules.includes(rule)) {
 							disabledBorrowedRules.push({
@@ -1128,14 +1173,6 @@ export const buildInventory = ({
 								`Cannot determine the severity of borrowed rule \`${rule}\` in ${relativeConfigPath}.`
 							);
 						}
-					} else if (!(
-						permitsReactTypeOverride &&
-						rule === 'typescript/no-restricted-types'
-					)) {
-						unexpectedBorrowedRules.push({
-							configPath: relativeConfigPath,
-							rule,
-						});
 					}
 				}
 
@@ -1166,6 +1203,7 @@ export const buildInventory = ({
 			packageName,
 			packagePath: getRepositoryRelativePath(repositoryRoot, packagePath),
 			stableRuleCount: ownedStableRules.length,
+			undeclaredRulePlugins,
 			unexpectedBorrowedRules,
 			unrecognizedOwnedPlugins,
 			unsupportedConfiguredRules,
@@ -1178,6 +1216,7 @@ export const buildInventory = ({
 			packageInventory.disabledBorrowedRules.length > 0 ||
 			packageInventory.missingBaseRulesForOverrides.length > 0 ||
 			packageInventory.missingStableRules.length > 0 ||
+			packageInventory.undeclaredRulePlugins.length > 0 ||
 			packageInventory.unexpectedBorrowedRules.length > 0 ||
 			packageInventory.unrecognizedOwnedPlugins.length > 0 ||
 			packageInventory.unsupportedConfiguredRules.length > 0
@@ -1348,6 +1387,13 @@ const formatInventory = (report: InventoryReport): string => {
 		formatIssueList(
 			'Disabled borrowed rules',
 			packageInventory.disabledBorrowedRules.map(
+				(issue) => `${issue.rule} (${issue.configPath})`
+			),
+			output
+		);
+		formatIssueList(
+			'Borrowed rules with undeclared plugins',
+			packageInventory.undeclaredRulePlugins.map(
 				(issue) => `${issue.rule} (${issue.configPath})`
 			),
 			output

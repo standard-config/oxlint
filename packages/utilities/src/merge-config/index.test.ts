@@ -139,7 +139,7 @@ test('throws a `TypeError` when a config is missing', () => {
 	expect(() => mergeConfig(undefined as never, {})).toThrow(TypeError);
 });
 
-test('removes config properties set to `null` or `undefined`', () => {
+test('removes top-level keys set to `undefined`', () => {
 	const config: OxlintConfig = {
 		settings: {
 			vitest: {
@@ -151,15 +151,18 @@ test('removes config properties set to `null` or `undefined`', () => {
 		},
 	};
 
-	expect(mergeConfig(config, { settings: null } as never)).toStrictEqual({
-		rules: {
-			'vitest/require-top-level-describe': 'off',
-		},
-	});
 	expect(mergeConfig(config, { settings: undefined })).toStrictEqual({
 		rules: {
 			'vitest/require-top-level-describe': 'off',
 		},
+	});
+});
+
+test('replaces the `jsPlugins` array with `null`', () => {
+	expect(
+		mergeConfig({ jsPlugins: ['foo'] }, { jsPlugins: null })
+	).toStrictEqual({
+		jsPlugins: null,
 	});
 });
 

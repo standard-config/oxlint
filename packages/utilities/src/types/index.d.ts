@@ -29,3 +29,7 @@ export type OxlintRuleSettings<T extends keyof DummyRuleMap> = Extract<
 	DummyRuleMap[T],
 	readonly [AllowWarnDeny, unknown, ...unknown[]]
 >[1];
+
+export type StandardConfig = {
+	[Key in keyof OxlintConfig]?: OxlintConfig[Key] | undefined;
+};

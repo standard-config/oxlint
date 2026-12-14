@@ -1,10 +1,5 @@
-/* oxlint-disable eslint/no-unsafe-member-access */
-
 import type { OxlintConfig } from 'oxlint';
-import type {
-	OxlintConfigBaseEntry,
-	OxlintConfigOverrideEntry,
-} from '../types/index.ts';
+import type { StandardConfig } from '../types/index.d.ts';
 import { isDeepStrictEqual } from 'node:util';
 import clone from '../clone/index.ts';
 
@@ -13,14 +8,13 @@ import clone from '../clone/index.ts';
  * arrays keep the last occurrence of each value. Other values in the extension
  * replace the corresponding base values.
  *
- * Passing `null` or `undefined` for a top-level key removes it. The merge skips
+ * Passing `undefined` for a top-level key removes it. The merge skips
  * `undefined` entries in the extension’s top-level objects, such as `rules`,
  * but keeps them in arrays and nested objects.
  */
 export default function mergeConfig(
 	baseConfig: OxlintConfig,
-	extensionConfig:
-		OxlintConfig | OxlintConfigBaseEntry | OxlintConfigOverrideEntry
+	extensionConfig: StandardConfig
 ): OxlintConfig {
 	if (!(isObject(baseConfig) && isObject(extensionConfig))) {
 		throw new TypeError(
@@ -30,10 +24,8 @@ export default function mergeConfig(
 
 	const result = clone(baseConfig);
 
-	for (const [key, value] of Object.entries(
-		clone(extensionConfig)
-	) as ReadonlyArray<[keyof OxlintConfig, unknown]>) {
-		if (value === undefined || value === null) {
+	for (const [key, value] of Object.entries(clone(extensionConfig))) {
+		if (value === undefined) {
 			/* oxlint-disable-next-line typescript/no-dynamic-delete */
 			delete result[key];
 			continue;
@@ -42,7 +34,7 @@ export default function mergeConfig(
 		if (isArray(value) && isArray(result[key])) {
 			const values = removeDuplicates([...result[key], ...value]);
 
-			(result as any)[key] =
+			result[key] =
 				key === 'plugins'
 					? (values as ReadonlyArray<string>).toSorted()
 					: values;
@@ -53,14 +45,14 @@ export default function mergeConfig(
 		if (isRecord(value)) {
 			const entries = omitUndefinedEntries(value);
 
-			(result as any)[key] = isRecord(result[key])
+			result[key] = isRecord(result[key])
 				? { ...result[key], ...entries }
 				: entries;
 
 			continue;
 		}
 
-		(result as any)[key] = value;
+		result[key] = value;
 	}
 
 	return result;

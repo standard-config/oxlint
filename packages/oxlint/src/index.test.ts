@@ -13,3 +13,7 @@ test('exposes correct public API', () => {
 		resolvePlugin: expect.any(Function),
 	});
 });
+
+test('exports `defineOxlintConfig` as an alias of `defineConfig`', () => {
+	expect(exports.defineOxlintConfig).toBe(exports.defineConfig);
+});

@@ -1,3 +1,4 @@
+import type { StandardConfig } from '@standard-config/utilities/types';
 import type { OxlintConfig, OxlintOverride } from 'oxlint';
 import isResolvable from '@standard-config/utilities/is-resolvable';
 import mergeConfig from '@standard-config/utilities/merge-config';
@@ -28,9 +29,12 @@ for (const config of [
 }
 
 /**
- * Merges custom configs into Standard Config.
+ * Merges custom configs into Standard Config. Set a top-level key to
+ * `undefined` to remove it.
  */
-export default function defineConfig(...configs: OxlintConfig[]): OxlintConfig {
+export default function defineConfig(
+	...configs: StandardConfig[]
+): OxlintConfig {
 	let mergedConfig: OxlintConfig = {};
 
 	for (const config of [configCore, ...SUPPLEMENTAL_CONFIGS]) {

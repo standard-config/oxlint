@@ -219,6 +219,18 @@ test.each<[string, NonNullable<DummyRuleMap['vitest/no-focused-tests']>]>([
 	}
 );
 
+test('keeps `jsPlugins: null` and removes `jsPlugins: undefined`', () => {
+	const config = { jsPlugins: ['foo'] };
+
+	expect(defineConfig(config, { jsPlugins: null })).toHaveProperty(
+		'jsPlugins',
+		null
+	);
+	expect(defineConfig(config, { jsPlugins: undefined })).not.toHaveProperty(
+		'jsPlugins'
+	);
+});
+
 test('preserves package overrides when a later config clears the rules', () => {
 	expect(defineConfig().overrides).toContainEqual(
 		expect.objectContaining({
@@ -233,7 +245,7 @@ test('preserves package overrides when a later config clears the rules', () => {
 		{ rules: undefined }
 	);
 
-	expect(config.rules).toBeUndefined();
+	expect(config).not.toHaveProperty('rules');
 	expect(config.overrides).toStrictEqual(defineConfig().overrides);
 });
 
@@ -248,7 +260,7 @@ test('keeps the earlier rule setting when a later config sets it to `undefined`'
 
 	const config = defineConfig(
 		{ rules: { [rule]: 'off' } },
-		{ rules: { [rule]: undefined } }
+		{ rules: { [rule]: undefined as never } }
 	);
 
 	expect(config).toStrictEqual(defineConfig({ rules: { [rule]: 'off' } }));
@@ -292,7 +304,7 @@ test.each([
 
 test('keeps a rule disabled when a package clears inherited overrides', async () => {
 	vi.resetModules();
-	vi.doMock(import('@standard-config/oxlint-stylistic'), () => ({
+	vi.doMock('@standard-config/oxlint-stylistic', () => ({
 		default: { overrides: undefined },
 	}));
 	onTestFinished(() => {

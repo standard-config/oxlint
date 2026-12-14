@@ -1,6 +1,7 @@
 {
 	"extends": "@standard-config/tsconfig",
 	"compilerOptions": {
+		"exactOptionalPropertyTypes": true,
 		"types": [
 			"node"
 		]

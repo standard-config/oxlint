@@ -12,7 +12,9 @@ For example, suppose a pnpm workspace declares core at the root and React only i
 
 `defineConfig` starts with core’s default config and adds the default config of each supplemental package that resolved, in the order React then Stylistic. The caller’s configs follow in argument order. Later configs win.
 
-At the top level, setting a key to `null` or `undefined` removes it. Before merging, `defineConfig` skips `undefined` entries in each top-level object, including `rules`, `settings`, and `options`. It keeps `null` entries. This check stops after one level and leaves arrays such as `overrides` alone.
+Setting a top-level key to `undefined` removes it. Where Oxlint allows `null`, as in `{ jsPlugins: null }`, `defineConfig` keeps the key with that value.
+
+Before merging top-level objects such as `rules`, `settings`, and `options`, `defineConfig` skips entries set to `undefined`. It preserves `undefined` in nested objects and arrays such as `overrides`.
 
 Two objects at the same key merge one level deep, so a later rule setting or a plugin’s entry in `settings` replaces the whole earlier entry. Two arrays concatenate, keeping the last occurrence of each deeply equal value. The combined `plugins` array is sorted. In other cases the later value replaces the earlier one.
 
@@ -33,6 +35,8 @@ For each matching name, the final setting in the caller’s merged `rules` deter
 An enabled top-level setting therefore applies to every file the package doesn’t exempt, even if the package normally enables the rule only for certain files. Supplying just a severity drops the package’s options for that rule.
 
 For example, `{ rules: { 'eslint/no-debugger': undefined } }` leaves core’s `error` setting intact. If one config sets `vitest/no-focused-tests` to `off` and the next sets it to `undefined`, the rule stays `off` and `defineConfig` removes the test file warning. With `{ rules: undefined }` as the second config, `defineConfig` removes the entire top-level `rules` key and keeps the test file warning.
+
+With `exactOptionalPropertyTypes`, TypeScript accepts `{ rules: undefined }`. Individual rules keep Oxlint’s types, so TypeScript rejects `{ rules: { 'vitest/no-focused-tests': undefined } }`. Omit that entry to keep the earlier setting.
 
 The caller’s own `overrides` stay as written and take precedence over both the package overrides and the top-level settings. This also applies to [configs passed back to `defineConfig`](#override-precedence-in-composed-configs).
 
@@ -98,7 +102,7 @@ For example, core’s default export and `configCoreBase` supply the same top-le
 
 An override from an earlier result can still take precedence over a later top-level setting. For example, passing the result of `defineConfig()` followed by a config that sets `vitest/no-focused-tests` to `error` or `off` leaves the test file warning in effect.
 
-Passing the result of `defineConfig()` back on its own produces the same config. The same holds if the only customization was setting `vitest/no-focused-tests` to `off` or `error`. If the original call removed a top-level key with `null` or `undefined`, the result carries no record of that deletion. The package’s value for that key can return on the next call.
+Passing the result of `defineConfig()` back on its own produces the same config. The same holds if the only customization was setting `vitest/no-focused-tests` to `off` or `error`. If the original call removed a top-level key with `undefined`, the result carries no record of that deletion. The package’s value for that key can return on the next call.
 
 ### Standalone Supplemental Configs
 

@@ -8,6 +8,16 @@ test('returns an Oxlint config', () => {
 	expectTypeOf(defineConfig).returns.toEqualTypeOf<OxlintConfig>();
 });
 
+test('accepts `undefined` for top-level keys and `null` where Oxlint allows it', () => {
+	expectTypeOf(defineConfig).toBeCallableWith(
+		{ jsPlugins: null },
+		{ overrides: undefined, plugins: undefined, rules: undefined }
+	);
+
+	/* @ts-expect-error */
+	defineConfig({ rules: null });
+});
+
 test('returns a config that Oxlint and Vite+ accept', () => {
 	const config = defineConfig();
 

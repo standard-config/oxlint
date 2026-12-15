@@ -22,7 +22,7 @@
 		"@types/node": "catalog:",
 		"@vitest/coverage-v8": "5.1.2",
 		"oxlint": "catalog:",
-		"prettier": "^3.10.2",
+		"prettier": "^3.10.3",
 		"tsrs": "catalog:",
 		"typescript": "catalog:",
 		"vite-plus": "catalog:"

@@ -14,34 +14,47 @@ const OXLINT = join(
 test.each([
 	{
 		name: 'oxlint-react',
-		input: 'export default <img src="foo" />;\n',
+		input: `
+export default <img src="foo" />;
+`,
 		code: 'jsx-a11y(alt-text)',
 	},
 	{
 		name: 'oxlint-stylistic',
-		input: '/// <reference types="node" />\nexport {};\n',
+		input: `
+export { alpha } from './alpha';
+export type { Beta } from './beta';
+`,
+		code: 'perfectionist(sort-exports)',
+	},
+	{
+		name: 'oxlint-stylistic',
+		input: `
+/// <reference types="node" />
+export {};
+`,
 		code: 'typescript(triple-slash-reference)',
 	},
 ])(
 	'reports `$code` with `@standard-config/$name` alone',
 	({ code, input, name }) => {
 		const cwd = mkdtempSync(join(tmpdir(), 'oxlint-'));
+
 		onTestFinished(() => {
 			rmSync(cwd, { recursive: true, force: true });
 		});
-
-		const config = join(
-			import.meta.dirname,
-			'../../../',
-			name,
-			'src/index.ts'
-		);
 		writeFileSync(join(cwd, 'foo.tsx'), input);
 
 		// If Oxlint inherits `VP_VERSION`, it looks for a `lint` field.
 		const result = spawnSync(
 			process.execPath,
-			[OXLINT, '--config', config, '--format=json', 'foo.tsx'],
+			[
+				OXLINT,
+				'--config',
+				join(import.meta.dirname, '../../', name, 'src/index.ts'),
+				'--format=json',
+				'foo.tsx',
+			],
 			{ cwd, encoding: 'utf8', env: {} }
 		);
 

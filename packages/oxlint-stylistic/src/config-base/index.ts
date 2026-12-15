@@ -20,7 +20,13 @@ const config: OxlintConfigBaseEntry = {
 	rules: {
 		'import/newline-after-import': 'error',
 		'perfectionist/sort-array-includes': ['error', { type: 'natural' }],
-		'perfectionist/sort-exports': ['error', { type: 'natural' }],
+		'perfectionist/sort-exports': [
+			'error',
+			{
+				groups: ['type-export', 'value-export'],
+				type: 'natural',
+			},
+		],
 		'perfectionist/sort-imports': [
 			'error',
 			{

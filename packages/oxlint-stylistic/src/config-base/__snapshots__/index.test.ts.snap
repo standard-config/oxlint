@@ -29,6 +29,10 @@ exports[`is a valid Oxlint config 1`] = `
     "perfectionist/sort-exports": [
       "error",
       {
+        "groups": [
+          "type-export",
+          "value-export",
+        ],
         "type": "natural",
       },
     ],

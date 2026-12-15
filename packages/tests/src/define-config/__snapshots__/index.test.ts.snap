@@ -2067,6 +2067,10 @@ exports[`resolves \`@standard-config/oxlint-stylistic\` when it’s available 1`
     "perfectionist/sort-exports": [
       "error",
       {
+        "groups": [
+          "type-export",
+          "value-export",
+        ],
         "type": "natural",
       },
     ],
@@ -3712,6 +3716,10 @@ exports[`resolves all available supplemental configs by default 1`] = `
     "perfectionist/sort-exports": [
       "error",
       {
+        "groups": [
+          "type-export",
+          "value-export",
+        ],
         "type": "natural",
       },
     ],

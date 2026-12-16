@@ -115,11 +115,17 @@ exports[`is a valid Oxlint config 1`] = `
               "works",
             ],
             "ignoreTypeOfDescribeName": true,
-            "mustNotMatch": {
-              "describe": "\\$(?:input|options)\\b|%[jopO]",
-              "it": "^(?:(?:@[^\\s\\x60/]*/[^\\s\\x60]*(?:[\\s\\x60]|$))*(?:[^@]|@[^\\s\\x60/]*(?:[\\s\\x60]|$))){81,}|\\$(?:input|options)\\b|%[jopO]",
-              "test": "^(?:(?:@[^\\s\\x60/]*/[^\\s\\x60]*(?:[\\s\\x60]|$))*(?:[^@]|@[^\\s\\x60/]*(?:[\\s\\x60]|$))){81,}|\\$(?:input|options)\\b|%[jopO]",
+            "mustMatch": {
+              "it": [
+                "^(?:@[A-Za-z0-9._-]+/[A-Za-z0-9._-]+\\b[.-]*)?(?:(?:[^\\w+./-]|\\B[+-])@[A-Za-z0-9._-]+/[A-Za-z0-9._-]+\\b[.-]*|[\\s\\S]){0,80}$",
+                "Limit test titles to 80 characters, excluding scoped package names.",
+              ],
+              "test": [
+                "^(?:@[A-Za-z0-9._-]+/[A-Za-z0-9._-]+\\b[.-]*)?(?:(?:[^\\w+./-]|\\B[+-])@[A-Za-z0-9._-]+/[A-Za-z0-9._-]+\\b[.-]*|[\\s\\S]){0,80}$",
+                "Limit test titles to 80 characters, excluding scoped package names.",
+              ],
             },
+            "mustNotMatch": "\\$(?:input|options)\\b|%[jopO]",
           },
         ],
       },

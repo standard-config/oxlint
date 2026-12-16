@@ -1,7 +1,7 @@
 import type { OxlintConfigOverrideEntry } from '@standard-config/utilities/types';
 import {
 	INVALID_TEST_PLACEHOLDER_PATTERN,
-	INVALID_TEST_TITLE_PATTERN,
+	TEST_TITLE_LENGTH_CHECK,
 } from '@standard-config/utilities/constants';
 
 /**
@@ -44,12 +44,11 @@ const config: OxlintConfigOverrideEntry = {
 					'works',
 				],
 				ignoreTypeOfDescribeName: true,
-				mustNotMatch: {
-					describe: INVALID_TEST_PLACEHOLDER_PATTERN,
-					it: INVALID_TEST_TITLE_PATTERN,
-					/* oxlint-disable-next-line perfectionist/sort-objects */
-					test: INVALID_TEST_TITLE_PATTERN,
+				mustMatch: {
+					test: TEST_TITLE_LENGTH_CHECK,
+					it: TEST_TITLE_LENGTH_CHECK,
 				},
+				mustNotMatch: INVALID_TEST_PLACEHOLDER_PATTERN,
 			},
 		],
 	},

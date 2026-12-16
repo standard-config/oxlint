@@ -5,6 +5,7 @@ import {
 	GLOB_SET_JSX_FILES,
 	GLOB_SET_TEST_FILES,
 	GLOB_SET_TYPE_DEFINITIONS,
+	TEST_TITLE_LENGTH_CHECK,
 } from './index.ts';
 
 const GLOB_SETS = {
@@ -54,3 +55,28 @@ test('keeps `.test.tsx` files out of the type definition set', () => {
 		'test',
 	]);
 });
+
+test.each([
+	['a diff', '-@foo/bar +@baz/qux ', 76],
+	['a Git URL', 'ssh://git@foo/bar ', 62],
+	['a package subpath', '@foo/bar/baz/qux ', 71],
+	['a package supplied by flag', '--package=@foo/bar ', 69],
+	['a plus sign in a subpath', '@foo/bar/baz+@qux/quux ', 65],
+	['a scoped package name', '@foo/bar ', 79],
+	['a subpath containing `@`', '@foo/bar/@baz/qux ', 70],
+	['an accented mention', '@fóo/bár ', 71],
+	['an npm alias', 'npm:@foo/bar ', 75],
+	['an unscoped mention', '@foo ', 75],
+	['backticks', '`@foo/bar` ', 77],
+	['multiple scoped packages', 'from @foo/bar to @baz/qux ', 70],
+	['plain text', '', 80],
+] as const)(
+	'limits titles with %s to 80 characters, excluding scoped package names',
+	(_, prefix, remaining) => {
+		const pattern = new RegExp(TEST_TITLE_LENGTH_CHECK[0], 'u');
+		const title = `${prefix}${'x'.repeat(remaining)}`;
+
+		expect(title).toMatch(pattern);
+		expect(`${title}x`).not.toMatch(pattern);
+	}
+);

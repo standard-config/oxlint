@@ -35,15 +35,25 @@ export {};
 `,
 		code: 'typescript(triple-slash-reference)',
 	},
+
+	// Oxlint treats `á` as a word character, so `@foo/b` ends mid-word.
+	{
+		name: 'oxlint-stylistic',
+		filename: 'foo.test.ts',
+		input: `
+test('@foo/bár ${'x'.repeat(72)}', () => {});
+`,
+		code: 'vitest(valid-title)',
+	},
 ])(
 	'reports `$code` with `@standard-config/$name` alone',
-	({ code, input, name }) => {
+	({ code, filename = 'foo.tsx', input, name }) => {
 		const cwd = mkdtempSync(join(tmpdir(), 'oxlint-'));
 
 		onTestFinished(() => {
 			rmSync(cwd, { recursive: true, force: true });
 		});
-		writeFileSync(join(cwd, 'foo.tsx'), input);
+		writeFileSync(join(cwd, filename), input);
 
 		// If Oxlint inherits `VP_VERSION`, it looks for a `lint` field.
 		const result = spawnSync(
@@ -53,7 +63,7 @@ export {};
 				'--config',
 				join(import.meta.dirname, '../../', name, 'src/index.ts'),
 				'--format=json',
-				'foo.tsx',
+				filename,
 			],
 			{ cwd, encoding: 'utf8', env: {} }
 		);

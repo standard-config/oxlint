@@ -72,6 +72,7 @@ The configs leave `nursery` rules undefined by default. When an unconfigured rul
 - Core enables [type-aware linting](#type-aware-linting) even when no backend is installed, in which case Oxlint exits with an error.
 - [Passing a package config, an earlier result, or a copy of either to `defineConfig`](#override-precedence-in-composed-configs) can remove rule entries from package overrides, change override order, preserve an override despite a later top-level setting, reset top-level settings, or restore a removed key.
 - [Standalone supplemental configs](#standalone-supplemental-configs) can enable additional default warnings. When React can resolve core, its file overrides can replace the caller’s type restrictions.
+- Stylistic’s test title check can mistake part of a package subpath for a second scoped package name. For example, it excludes both names in `@foo/bar/features:@baz/qux` from the 80-character limit.
 
 ## Architecture
 

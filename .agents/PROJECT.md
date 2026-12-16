@@ -105,6 +105,10 @@ An override from an earlier result can still take precedence over a later top-le
 
 Passing the result of `defineConfig()` back on its own produces the same config. The same holds if the only customization was setting `vitest/no-focused-tests` to `off` or `error`. If the original call removed a top-level key with `undefined`, the result carries no record of that deletion. The package’s value for that key can return on the next call.
 
+### Package Keywords
+
+All three published packages intentionally include `xo` and `eslint-config-xo*` keywords to help XO users discover them on npm. These keywords don’t require a corresponding mention in the READMEs.
+
 ### Standalone Supplemental Configs
 
 JavaScript and TypeScript configs can use either supplemental config on its own by re-exporting its default config or passing it to Oxlint’s `extends`. When callers assemble the [named exports](#public-exports) themselves, the limitations depend on which configs they include.

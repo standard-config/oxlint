@@ -141,7 +141,7 @@ No, it works with any strict `tsconfig.json`. For matching compiler defaults, pa
 
 ### Does this config enable any rule categories?
 
-No. The config explicitly defines every enabled and disabled rule for each core plugin used. Any [`categories`](https://oxc.rs/docs/guide/usage/linter/config-file-reference.html#categories) you set will only apply to the plugins you enable.
+No. The config explicitly defines every stable rule for each core plugin it covers. Any [`categories`](https://oxc.rs/docs/guide/usage/linter/config-file-reference.html#categories) you set apply only to rules the config leaves undefined.
 
 ```ts
 import { defineConfig } from '@standard-config/oxlint';

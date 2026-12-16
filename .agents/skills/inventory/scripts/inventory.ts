@@ -25,7 +25,7 @@ export const loadTypeScript = async (): Promise<void> => {
 
 	ts = module.default;
 
-	// Check the parsed source in isolation, without loading imports or ambient types.
+	// Check syntax without loading imports or ambient types.
 	syntaxChecker = ts.createProgram([], { noLib: true, types: [] });
 };
 

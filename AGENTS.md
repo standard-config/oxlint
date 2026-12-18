@@ -45,3 +45,9 @@
 - **React override:** `@standard-config/oxlint-react` may override core’s `typescript/no-restricted-types` in its JSX and test file configs only when it can resolve core. See the [cross-package ownership rationale](.agents/PROJECT.md#cross-package-rule-ownership).
 - **Plugin declarations:** All core plugins in `@standard-config/oxlint-stylistic` are supplemental. In other packages, direct string entries in the base config’s `plugins` array declare owned core plugins and spreads declare supplemental plugins. See the [cross-package ownership rationale](.agents/PROJECT.md#cross-package-rule-ownership).
 - **Oxlint compatibility:** Maintain each package’s `oxlint` peer dependency range at the earliest Oxlint version containing every core rule the package defines, including enabled and disabled rules. For a package that defines no core rules, maintain the compatibility baseline at `^1.53.0`. See the [version support rationale](.agents/PROJECT.md#oxlint-version-support).
+
+## Release Notes
+
+- **Severity:** Omit a rule’s severity unless the rule switches between `warn` and `error`.
+- **Test files:** For a rule that also runs elsewhere, name the scope of any change in behavior confined to test files, as in “Disabled `<rule>` in test files.” This covers enabling the rule, disabling it, or changing its options, even alongside a general update. Omit overrides that preserve the previous behavior in tests by keeping the rule off or using looser options, even if the release adds those overrides. Leave the scope implicit for rules that run only in test files.
+- **Rule behavior:** Describe what a rule does only for changes to an already enabled rule’s options, as in “Updated `<rule>` to `<new-behavior>`.”

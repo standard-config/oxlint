@@ -8,7 +8,7 @@ import type {
 
 type BaseConfig = Omit<
 	OxlintConfig,
-	'categories' | 'files' | 'ignorePatterns' | 'jsPlugins' | 'overrides'
+	'categories' | 'ignorePatterns' | 'jsPlugins' | 'overrides'
 > &
 	Required<Pick<OxlintConfig, 'plugins' | 'rules'>>;
 

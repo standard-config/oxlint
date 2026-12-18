@@ -16,9 +16,9 @@ export default function mergeConfig(
 	baseConfig: OxlintConfig,
 	extensionConfig: StandardConfig
 ): OxlintConfig {
-	if (!(isObject(baseConfig) && isObject(extensionConfig))) {
+	if (!isRecord(baseConfig) || !isRecord(extensionConfig)) {
 		throw new TypeError(
-			'[standard-config] Expected the config to be an object'
+			'[standard-config] Expected one config object per argument'
 		);
 	}
 
@@ -66,17 +66,10 @@ function isArray(value: unknown): value is unknown[] {
 }
 
 /**
- * Checks whether a value is an object, including arrays but excluding `null`.
- */
-function isObject(value: unknown): value is Record<string, unknown> {
-	return typeof value === 'object' && value !== null;
-}
-
-/**
  * Checks whether a value is an object, excluding arrays and `null`.
  */
 function isRecord(value: unknown): value is Record<string, unknown> {
-	return isObject(value) && !isArray(value);
+	return typeof value === 'object' && value !== null && !isArray(value);
 }
 
 /**

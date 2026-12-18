@@ -39,6 +39,12 @@ test('overrides the core config with a custom config', () => {
 	expect(config).toHaveProperty(['rules', 'unicorn/no-null'], 'error');
 });
 
+test('rejects an array of configs', () => {
+	const configs = [{ rules: { 'eslint/no-console': 'off' } }];
+
+	expect(() => defineConfig(configs as never)).toThrow(TypeError);
+});
+
 test('gives later configs precedence over earlier ones', () => {
 	const config = defineConfig(
 		{},

@@ -132,11 +132,16 @@ test('throws a `TypeError` when a config is missing', () => {
 	expect(() =>
 		mergeConfig(undefined as never, undefined as never)
 	).toThrowErrorMatchingInlineSnapshot(
-		`[TypeError: [standard-config] Expected the config to be an object]`
+		`[TypeError: [standard-config] Expected one config object per argument]`
 	);
 
 	expect(() => mergeConfig({}, undefined as never)).toThrow(TypeError);
 	expect(() => mergeConfig(undefined as never, {})).toThrow(TypeError);
+});
+
+test('throws a `TypeError` when either config is an array', () => {
+	expect(() => mergeConfig([] as never, {})).toThrow(TypeError);
+	expect(() => mergeConfig({}, [] as never)).toThrow(TypeError);
 });
 
 test('removes top-level keys set to `undefined`', () => {

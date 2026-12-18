@@ -1,5 +1,5 @@
 import '@standard-config/utilities/mocks/resolve-plugin';
-import { beforeEach, expect, test, vi } from 'vite-plus/test';
+import { assert, beforeEach, expect, test, vi } from 'vite-plus/test';
 
 const NO_CONFIG = () => ({ default: undefined });
 
@@ -129,6 +129,7 @@ test('propagates errors from loading an installed supplemental config', async ()
 		(caughtError: unknown) => caughtError
 	);
 
-	expect(result).toBeInstanceOf(Error);
-	expect((result as Error).cause).toBe(error);
+	assert.instanceOf(result, Error);
+
+	expect(result.cause).toBe(error);
 });

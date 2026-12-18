@@ -10,12 +10,21 @@ test('keeps the specifier of unavailable modules', () => {
 	});
 });
 
-test.each(['.', '..', './local-plugin.mjs', '../local-plugin.mjs'])(
-	'keeps the relative `%s` specifier',
-	(specifier) => {
-		expect(resolvePlugin('local', specifier)).toStrictEqual({
-			name: 'local',
-			specifier,
-		});
-	}
-);
+test('keeps relative specifiers unchanged', () => {
+	expect(resolvePlugin('local', '.')).toStrictEqual({
+		name: 'local',
+		specifier: '.',
+	});
+	expect(resolvePlugin('local', '..')).toStrictEqual({
+		name: 'local',
+		specifier: '..',
+	});
+	expect(resolvePlugin('local', './local-plugin.mjs')).toStrictEqual({
+		name: 'local',
+		specifier: './local-plugin.mjs',
+	});
+	expect(resolvePlugin('local', '../local-plugin.mjs')).toStrictEqual({
+		name: 'local',
+		specifier: '../local-plugin.mjs',
+	});
+});

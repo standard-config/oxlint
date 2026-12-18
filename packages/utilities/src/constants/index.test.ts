@@ -20,19 +20,15 @@ const getMatchingGlobSets = (path: string): string[] =>
 		.filter(([, globs]) => globs.some((glob) => matchesGlob(path, glob)))
 		.map(([name]) => name);
 
-test.each(['foo.config.ts', 'src/foo.setup.mjs'])(
-	'classifies `%s` as a config file',
-	(path) => {
-		expect(getMatchingGlobSets(path)).toStrictEqual(['config']);
-	}
-);
+test('classifies `.config.ts` and `.setup.mjs` files as config files', () => {
+	expect(getMatchingGlobSets('foo.config.ts')).toStrictEqual(['config']);
+	expect(getMatchingGlobSets('src/foo.setup.mjs')).toStrictEqual(['config']);
+});
 
-test.each(['src/foo.spec.ts', 'src/__tests__/foo.ts'])(
-	'finds no matching override globs for `%s`',
-	(path) => {
-		expect(getMatchingGlobSets(path)).toStrictEqual([]);
-	}
-);
+test('matches no globs for plain `.ts` files in `__tests__` or for `.spec.ts` files', () => {
+	expect(getMatchingGlobSets('src/foo.spec.ts')).toStrictEqual([]);
+	expect(getMatchingGlobSets('src/__tests__/foo.ts')).toStrictEqual([]);
+});
 
 test('classifies `.test-d.tsx` files as JSX, tests, and type definitions', () => {
 	expect(getMatchingGlobSets('src/foo.test-d.tsx')).toStrictEqual([

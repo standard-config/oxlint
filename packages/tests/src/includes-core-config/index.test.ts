@@ -18,9 +18,12 @@ test('enables `typescript/no-restricted-types` in the JSX override with core', a
 });
 
 test('omits `typescript/no-restricted-types` from the JSX override without core', async () => {
-	vi.doMock('@standard-config/utilities/includes-core-config', () => ({
-		default: () => false,
-	}));
+	vi.doMock(
+		import('@standard-config/utilities/includes-core-config'),
+		() => ({
+			default: () => false,
+		})
+	);
 
 	const { configReactBase, configReactJSXFiles } =
 		await import('../../../oxlint-react/src/index.ts');
@@ -45,9 +48,12 @@ test('disables `typescript/no-restricted-types` in the test file override with c
 });
 
 test('omits TypeScript rules from every React override without core', async () => {
-	vi.doMock('@standard-config/utilities/includes-core-config', () => ({
-		default: () => false,
-	}));
+	vi.doMock(
+		import('@standard-config/utilities/includes-core-config'),
+		() => ({
+			default: () => false,
+		})
+	);
 
 	const { configReactTestFiles, default: configReact } =
 		await import('../../../oxlint-react/src/index.ts');

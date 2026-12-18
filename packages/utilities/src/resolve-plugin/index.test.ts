@@ -30,32 +30,51 @@ test('keeps the specifier of unavailable modules', () => {
 	});
 });
 
-test.each(['#internal', 'data:text/javascript,export default {}', 'node:fs'])(
-	'keeps the `%s` specifier',
-	(specifier) => {
-		expect(resolvePlugin('local', specifier)).toStrictEqual({
-			name: 'local',
-			specifier,
-		});
-	}
-);
+test('keeps unresolved package imports, `data:` URLs, and built-in module names', () => {
+	const url = 'data:text/javascript,export default {}';
 
-test.each(['.', '..', './local-plugin.mjs', '../local-plugin.mjs'])(
-	'keeps the relative `%s` specifier',
-	(specifier) => {
-		expect(resolvePlugin('local', specifier)).toStrictEqual({
-			name: 'local',
-			specifier,
-		});
-	}
-);
+	expect(resolvePlugin('local', '#internal')).toStrictEqual({
+		name: 'local',
+		specifier: '#internal',
+	});
+	expect(resolvePlugin('local', url)).toStrictEqual({
+		name: 'local',
+		specifier: url,
+	});
+	expect(resolvePlugin('local', 'node:fs')).toStrictEqual({
+		name: 'local',
+		specifier: 'node:fs',
+	});
+});
 
-test.each([
-	['an absolute path', import.meta.filename],
-	['a `file:` URL', pathToFileURL(import.meta.filename).href],
-])('resolves %s to an absolute path', (_, specifier) => {
-	expect(resolvePlugin('local', specifier)).toStrictEqual({
+test('keeps relative specifiers unchanged', () => {
+	expect(resolvePlugin('local', '.')).toStrictEqual({
+		name: 'local',
+		specifier: '.',
+	});
+	expect(resolvePlugin('local', '..')).toStrictEqual({
+		name: 'local',
+		specifier: '..',
+	});
+	expect(resolvePlugin('local', './local-plugin.mjs')).toStrictEqual({
+		name: 'local',
+		specifier: './local-plugin.mjs',
+	});
+	expect(resolvePlugin('local', '../local-plugin.mjs')).toStrictEqual({
+		name: 'local',
+		specifier: '../local-plugin.mjs',
+	});
+});
+
+test('resolves an absolute path and its `file:` URL to the same path', () => {
+	const url = pathToFileURL(import.meta.filename).href;
+	const expectedResult = {
 		name: 'local',
 		specifier: import.meta.filename,
-	});
+	};
+
+	expect(resolvePlugin('local', import.meta.filename)).toStrictEqual(
+		expectedResult
+	);
+	expect(resolvePlugin('local', url)).toStrictEqual(expectedResult);
 });

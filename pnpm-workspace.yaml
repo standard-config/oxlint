@@ -16,7 +16,7 @@ catalog:
   publint: ^0.3.25
   tsrs: ^7.1.0-rc.5
   typescript: ^6.0.3
-  vite-plus: ^1.10.0
+  vite-plus: ^1.11.0
 
 color: always
 

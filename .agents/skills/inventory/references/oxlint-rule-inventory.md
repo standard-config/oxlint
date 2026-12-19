@@ -17,12 +17,12 @@ Complete preparation once per invocation. Detector reruns during repair and vali
 
 ## Select Inventory Workflow
 
-- For an audit or inspection without an explicit change request, [resolve the audit scope](#resolve-audit-scope), run the read-only detector, inspect the evidence, interpret findings, and report them. After preparation, keep the audit read-only. Don’t enter repair or update snapshots. Stop after reporting findings.
+- For an audit or inspection without an explicit change request, [choose inventory inputs](#choose-inventory-inputs), run the read-only detector, inspect the evidence, interpret findings, and report them. After preparation, keep the audit read-only. Don’t enter repair or update snapshots. Stop after reporting findings.
 - An explicit request to repair, fix, update, or otherwise modify the inventory uses the [repair workflow](repair-workflow.md), even when described as an audit, review, or inspection. Treat auditing in a mixed audit-and-repair request as the discovery phase of that workflow.
 
 Detector findings alone never grant permission to enter repair.
 
-## Resolve Audit Scope
+## Choose Inventory Inputs
 
 For standalone audits and inspections, exclude ignored and untracked paths by default. Apply narrower user exclusions throughout. Access controls, credential protection, higher-priority read restrictions, and required approvals always apply. Selecting a path never authorizes changes.
 

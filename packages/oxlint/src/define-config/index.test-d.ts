@@ -22,7 +22,7 @@ test('returns a config that Oxlint and Vite+ accept', () => {
 	const config = defineConfig();
 
 	expectTypeOf(oxlintDefineConfig).toBeCallableWith(config);
-	expectTypeOf(viteDefineConfig).toBeCallableWith({ lint: config });
+	expectTypeOf(viteDefineConfig({ lint: config })).toHaveProperty('lint');
 });
 
 test('accepts a custom config', () => {

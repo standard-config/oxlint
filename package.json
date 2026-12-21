@@ -34,11 +34,11 @@
 		"format:check": "prettier --check --ignore-unknown .",
 		"lint": "oxlint --fix",
 		"lint:check": "oxlint --deny-warnings --type-check",
-		"prepack": "pnpm run '/^(format:check|lint:check|test)$/'",
+		"prepack": "pnpm build && pnpm run '/^(format:check|lint:check|test|typecheck)$/'",
 		"prepare": "vp config --hooks-dir .hooks",
 		"postprepare": "pnpm build",
 		"test": "vp test",
 		"test:skills": "node --test '.agents/**/*.test.ts'",
-		"typecheck": "tsc --noEmit"
+		"typecheck": "tsc --noEmit && pnpm --recursive typecheck"
 	}
 }

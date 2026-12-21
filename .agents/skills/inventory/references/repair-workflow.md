@@ -31,6 +31,6 @@ Keep repairs limited to verified inventory findings.
 1. Rerun the detector with `NODE_USE_ENV_PROXY=1 node .agents/skills/inventory/scripts/inventory.ts`, without `--tracked-only` or release note options. Validation succeeds only when every inventory check has no gaps and the parser accepts the complete registry.
 2. If the inventory script changed, run `node --test .agents/skills/inventory/scripts/inventory.test.ts`.
 3. If configs changed, run their focused tests and update snapshots. If a dependency range changed, update and validate the owning manifest and lockfile.
-4. Run `pnpm --recursive --include-workspace-root typecheck` and the applicable lint checks for every changed scope.
+4. Run `pnpm typecheck` and the applicable lint checks for every changed scope.
 
 After validation, return to [common final reporting](oxlint-rule-inventory.md#validate-and-report).

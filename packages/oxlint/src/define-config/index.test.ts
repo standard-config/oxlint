@@ -266,7 +266,7 @@ test('keeps the earlier rule setting when a later config sets it to `undefined`'
 
 	const config = defineConfig(
 		{ rules: { [rule]: 'off' } },
-		{ rules: { [rule]: undefined as never } }
+		{ rules: { [rule]: undefined } }
 	);
 
 	expect(config).toStrictEqual(defineConfig({ rules: { [rule]: 'off' } }));

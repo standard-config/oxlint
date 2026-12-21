@@ -7,6 +7,7 @@ import { dirname, join, relative, resolve, sep } from 'node:path';
 import process from 'node:process';
 
 const RELEASE_TIMEOUT_MS = 15_000;
+
 const SCRIPT_DIRECTORY = import.meta.dirname;
 
 export const OPTIONS = [

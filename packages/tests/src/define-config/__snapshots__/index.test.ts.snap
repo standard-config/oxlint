@@ -2299,6 +2299,15 @@ exports[`resolves \`@standard-config/oxlint-stylistic\` when it’s available 1`
         "prev": "export",
       },
       {
+        "blankLine": "always",
+        "next": {
+          "selector": "Program > VariableDeclaration[kind="const"], Program > ExportNamedDeclaration[declaration.kind="const"]",
+        },
+        "prev": {
+          "selector": "Program > VariableDeclaration[kind="const"], Program > ExportNamedDeclaration[declaration.kind="const"]",
+        },
+      },
+      {
         "blankLine": "never",
         "next": [
           "function",
@@ -4075,6 +4084,15 @@ exports[`resolves all available supplemental configs by default 1`] = `
         "blankLine": "any",
         "next": "export",
         "prev": "export",
+      },
+      {
+        "blankLine": "always",
+        "next": {
+          "selector": "Program > VariableDeclaration[kind="const"], Program > ExportNamedDeclaration[declaration.kind="const"]",
+        },
+        "prev": {
+          "selector": "Program > VariableDeclaration[kind="const"], Program > ExportNamedDeclaration[declaration.kind="const"]",
+        },
       },
       {
         "blankLine": "never",

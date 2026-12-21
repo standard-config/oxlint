@@ -234,6 +234,15 @@ exports[`is a valid Oxlint config 1`] = `
         "prev": "export",
       },
       {
+        "blankLine": "always",
+        "next": {
+          "selector": "Program > VariableDeclaration[kind="const"], Program > ExportNamedDeclaration[declaration.kind="const"]",
+        },
+        "prev": {
+          "selector": "Program > VariableDeclaration[kind="const"], Program > ExportNamedDeclaration[declaration.kind="const"]",
+        },
+      },
+      {
         "blankLine": "never",
         "next": [
           "function",

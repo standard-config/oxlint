@@ -22,6 +22,11 @@ export const GLOB_SET_TYPE_DEFINITIONS: OxlintConfigGlobSet = [
 
 export const MOCK_IMPORT_PATTERN = '^.*/_*(mocks)_*/.*$';
 
+export const MODULE_CONSTANT = {
+	selector:
+		'Program > VariableDeclaration[kind="const"], Program > ExportNamedDeclaration[declaration.kind="const"]',
+};
+
 export const RESTRICTED_TYPES = {
 	'[]': true,
 	'null': true,

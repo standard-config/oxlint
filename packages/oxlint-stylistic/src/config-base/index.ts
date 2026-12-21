@@ -1,5 +1,8 @@
 import type { OxlintConfigBaseEntry } from '@standard-config/utilities/types';
-import { MOCK_IMPORT_PATTERN } from '@standard-config/utilities/constants';
+import {
+	MOCK_IMPORT_PATTERN,
+	MODULE_CONSTANT,
+} from '@standard-config/utilities/constants';
 import resolvePlugin from '@standard-config/utilities/resolve-plugin';
 
 /**
@@ -174,6 +177,11 @@ const config: OxlintConfigBaseEntry = {
 				blankLine: 'any',
 				next: 'export',
 				prev: 'export',
+			},
+			{
+				blankLine: 'always',
+				next: MODULE_CONSTANT,
+				prev: MODULE_CONSTANT,
 			},
 			{
 				blankLine: 'never',

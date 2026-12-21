@@ -146,6 +146,7 @@ const assertRegistryFormatError = (
 };
 
 const STYLISTIC_BASE_PATH = 'packages/example/src/config-base/index.ts';
+
 const STYLISTIC_OVERRIDE_PATH = 'packages/example/src/config-tests/index.ts';
 
 const createStylisticFixture = (

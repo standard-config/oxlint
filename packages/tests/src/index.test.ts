@@ -1,3 +1,5 @@
+import type { OxlintConfig } from 'oxlint';
+import { defineConfig } from '@standard-config/oxlint';
 import { spawnSync } from 'node:child_process';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -5,11 +7,113 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { expect, onTestFinished, test } from 'vite-plus/test';
 
+type Diagnostic = {
+	code: string;
+	filename: string;
+	severity: string;
+};
+
 const OXLINT = join(
 	dirname(createRequire(import.meta.url).resolve('oxlint/package.json')),
 	'bin',
 	'oxlint'
 );
+
+const TEST_TSX = `
+export type Foo = object;
+export type Bar = {};
+export type Baz = null;
+export const image = <img src="foo" key="bar" />;
+`;
+
+function createFixture(input: string, ...files: string[]): string {
+	const cwd = mkdtempSync(join(tmpdir(), 'oxlint-'));
+
+	onTestFinished(() => {
+		rmSync(cwd, { recursive: true, force: true });
+	});
+
+	for (const file of files) {
+		writeFileSync(join(cwd, file), input);
+	}
+
+	return cwd;
+}
+
+function runOxlint(cwd: string, config: string, ...params: string[]) {
+	// If Oxlint inherits `VP_VERSION`, it looks for a `lint` field.
+	return spawnSync(
+		process.execPath,
+		[OXLINT, '--config', config, '--format=json', ...params],
+		{ cwd, encoding: 'utf8', env: {} }
+	);
+}
+
+function lintJSX(config: OxlintConfig = {}) {
+	const files = ['foo.tsx', 'foo.test.tsx', 'foo.test-d.tsx'];
+	const cwd = createFixture(TEST_TSX, ...files);
+
+	// The temporary project has no type-aware backend.
+	const combined = defineConfig({ options: { typeAware: false } }, config);
+	writeFileSync(
+		join(cwd, 'oxlint.config.mjs'),
+		`export default ${JSON.stringify(combined)}`
+	);
+
+	const result = runOxlint(cwd, 'oxlint.config.mjs', ...files);
+
+	expect(result.status).toBe(1);
+
+	const report = JSON.parse(result.stdout) as {
+		diagnostics: Diagnostic[];
+		number_of_files: number;
+	};
+
+	expect(report.number_of_files).toBe(files.length);
+
+	return (code: string) =>
+		report.diagnostics
+			.filter((diagnostic) => diagnostic.code === code)
+			.toSorted((a, b) => a.filename.localeCompare(b.filename, 'en'))
+			.map(({ filename, severity }) => [filename, severity]);
+}
+
+test('combines JSX, test, and type definition overrides when their globs overlap', () => {
+	const diagnostics = lintJSX();
+
+	expect(diagnostics('jsx-a11y(alt-text)')).toStrictEqual([
+		['foo.tsx', 'error'],
+	]);
+	expect(diagnostics('typescript(no-restricted-types)')).toStrictEqual([
+		['foo.tsx', 'error'],
+	]);
+	expect(diagnostics('typescript(no-empty-object-type)')).toStrictEqual([
+		['foo.test.tsx', 'error'],
+		['foo.tsx', 'error'],
+	]);
+	expect(diagnostics('perfectionist(sort-jsx-props)')).toStrictEqual([
+		['foo.test-d.tsx', 'error'],
+		['foo.test.tsx', 'error'],
+		['foo.tsx', 'error'],
+	]);
+});
+
+test('keeps test exemptions for top-level rules but honors the caller’s file overrides', () => {
+	const diagnostics = lintJSX({
+		rules: { 'jsx-a11y/alt-text': 'warn' },
+		overrides: [
+			{
+				files: ['**/*.test-d.tsx'],
+				rules: { 'jsx-a11y/alt-text': 'error' },
+			},
+		],
+	});
+
+	expect(diagnostics('jsx-a11y(alt-text)')).toStrictEqual([
+		['foo.test-d.tsx', 'error'],
+		['foo.tsx', 'warning'],
+	]);
+});
 
 test.each([
 	{
@@ -48,24 +152,12 @@ test('@foo/bár ${'x'.repeat(72)}', () => {});
 ])(
 	'reports `$code` with `@standard-config/$name` alone',
 	({ code, filename = 'foo.tsx', input, name }) => {
-		const cwd = mkdtempSync(join(tmpdir(), 'oxlint-'));
+		const cwd = createFixture(input, filename);
 
-		onTestFinished(() => {
-			rmSync(cwd, { recursive: true, force: true });
-		});
-		writeFileSync(join(cwd, filename), input);
-
-		// If Oxlint inherits `VP_VERSION`, it looks for a `lint` field.
-		const result = spawnSync(
-			process.execPath,
-			[
-				OXLINT,
-				'--config',
-				join(import.meta.dirname, '../../', name, 'src/index.ts'),
-				'--format=json',
-				filename,
-			],
-			{ cwd, encoding: 'utf8', env: {} }
+		const result = runOxlint(
+			cwd,
+			join(import.meta.dirname, '../../', name, 'src/index.ts'),
+			filename
 		);
 
 		expect(result.status).toBe(1);

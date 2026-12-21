@@ -39,6 +39,7 @@
 ## Rule Configuration
 
 - **Rule diagnostics:** Check a reported diagnostic in a minimal Oxlint config with the same rule, options, and relevant plugins.
+- **Integration tests:** Verify cross-package rule interactions and override precedence through Oxlint using representative files. Assert the relevant diagnostics and severities. When testing an exemption, include a case where the same rule reports a diagnostic.
 - **Rule names:** Use the fully qualified `plugin/rule` name of each built-in rule from the installed Oxlint registry, with the plugin’s config spelling (for example, `eslint/no-shadow` and `jsx-a11y/alt-text`).
 - **Config constants:** Keep named constants for globs and rule settings in `@standard-config/utilities/constants`. Keep constants used only by a helper in that helper’s module.
 - **Rule coverage:** For the Oxlint version used to build the release, define every stable rule from each owned core plugin in the owning package’s base config, including disabled rules. Only `@standard-config/oxlint-stylistic` may select individual rules from another core plugin for its own ruleset. Configure each selected rule at warning or error severity.

@@ -1,4 +1,4 @@
-import { isAbsolute } from 'node:path';
+import { isAbsolute, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { expect, test } from 'vite-plus/test';
 import resolvePlugin from './index.ts';
@@ -63,6 +63,20 @@ test('keeps relative specifiers unchanged', () => {
 	expect(resolvePlugin('local', '../local-plugin.mjs')).toStrictEqual({
 		name: 'local',
 		specifier: '../local-plugin.mjs',
+	});
+});
+
+test('keeps literal `#` and `%20` in absolute plugin paths', () => {
+	const hash = join(import.meta.dirname, 'foo#bar', 'plugin.mjs');
+	const percent = join(import.meta.dirname, 'foo%20bar', 'plugin.mjs');
+
+	expect(resolvePlugin('local', hash)).toStrictEqual({
+		name: 'local',
+		specifier: hash,
+	});
+	expect(resolvePlugin('local', percent)).toStrictEqual({
+		name: 'local',
+		specifier: percent,
 	});
 });
 

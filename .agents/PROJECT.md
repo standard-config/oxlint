@@ -54,9 +54,9 @@ A file config contains only `rules`. It relies on the same package’s base or d
 
 ### `resolvePlugin`
 
-`resolvePlugin(name, specifier)` returns a `jsPlugins` entry with the supplied name. It skips resolution for relative specifiers (`.`, `..`, or paths starting with `./` or `../`), leaving them unchanged for Oxlint to resolve from the config file.
+`resolvePlugin(name, specifier)` returns a `jsPlugins` entry with the supplied name. It keeps absolute paths intact and skips resolution for relative specifiers (`.`, `..`, or paths starting with `./` or `../`), leaving them unchanged for Oxlint to resolve from the config file.
 
-For other specifiers, including absolute paths and `file:` URLs, the helper calls `import.meta.resolve`. Package specifiers resolve from the directory of the package that exports the helper. If the result is a `file:` URL that `fileURLToPath` can convert, the entry uses the absolute path without checking whether the file exists. If resolution or conversion fails, the entry keeps the original specifier for Oxlint to resolve.
+For other specifiers, including `file:` URLs, the helper calls `import.meta.resolve`. Package specifiers resolve from the directory of the package that exports the helper. If the result is a `file:` URL that `fileURLToPath` can convert, the entry uses the absolute path without checking whether the file exists. If resolution or conversion fails, the entry keeps the original specifier for Oxlint to resolve.
 
 ### Rule Categories
 
@@ -70,6 +70,7 @@ The configs leave `nursery` rules undefined by default. When an unconfigured rul
 
 - **Config composition.** [Reusing a config](#override-precedence-in-composed-configs) gives its defaults and file overrides the same precedence as caller settings. It can also restore a key removed with `undefined`.
 - **Config getters.** Caller settings must stay stable during a [`defineConfig`](#defineconfig) call. A getter that returns different values for the package overrides and the final merge can leave overrides and top-level rules in conflict.
+- **Plugin paths.** [`resolvePlugin`](#resolveplugin) converts `file:` URLs to paths. Oxlint can load a URL containing `%3F` but can’t load the resulting path with a literal `?`.
 - **Standalone supplemental configs.** [Plugin declarations and file overrides](#standalone-supplemental-configs) can enable additional default warnings or replace the caller’s type restrictions.
 - **Test titles.** Stylistic can mistake part of a package subpath for a second scoped package name. For example, it excludes both names in `@foo/bar/features:@baz/qux` from the 80-character limit.
 - **Type-aware linting.** Core [enables type-aware linting](#type-aware-linting) even without a backend, so Oxlint exits with an error if none is installed.

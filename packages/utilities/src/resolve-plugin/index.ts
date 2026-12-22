@@ -1,12 +1,13 @@
 import type { OxlintConfigPluginEntry } from '../types/index.d.ts';
+import { isAbsolute } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const RELATIVE_SPECIFIER = /^\.\.?(?:\/|$)/u;
 
 /**
- * Pairs the plugin name with its resolved path. Leaves relative paths unchanged
- * so Oxlint can resolve them from your config file. Resolves other specifiers
- * from the package that exports this helper.
+ * Pairs the plugin name with its path. Keeps absolute paths intact and leaves
+ * relative paths for Oxlint to resolve from the config file. Resolves other
+ * specifiers from the package that exports this helper.
  *
  * If resolution or conversion to a file path fails, the helper keeps the
  * original specifier. It doesn’t check whether the file exists.
@@ -34,7 +35,7 @@ export default function resolvePlugin(
 	name: string,
 	specifier: string
 ): OxlintConfigPluginEntry {
-	if (RELATIVE_SPECIFIER.test(specifier)) {
+	if (isAbsolute(specifier) || RELATIVE_SPECIFIER.test(specifier)) {
 		return { name, specifier };
 	}
 

@@ -90,8 +90,7 @@ function omitUndefinedEntries(
 function removeDuplicates(values: unknown[]): unknown[] {
 	return values.filter(
 		(value, index) =>
-			!values
-				.slice(index + 1)
-				.some((laterValue) => isDeepStrictEqual(value, laterValue))
+			index ===
+			values.findLastIndex((other) => isDeepStrictEqual(value, other))
 	);
 }

@@ -1,10 +1,13 @@
-import '@standard-config/utilities/mocks/resolve-plugin';
+import configReact from '@standard-config/oxlint-react';
+import configStylistic from '@standard-config/oxlint-stylistic';
 import { assert, beforeEach, expect, test, vi } from 'vite-plus/test';
 
 const NO_CONFIG = () => ({ default: undefined });
 
 beforeEach(() => {
 	vi.resetModules();
+	vi.doUnmock('@standard-config/oxlint-react');
+	vi.doUnmock('@standard-config/oxlint-stylistic');
 });
 
 test('resolves `@standard-config/oxlint` when no supplemental configs are available', async () => {
@@ -19,43 +22,36 @@ test('resolves `@standard-config/oxlint` when no supplemental configs are availa
 	expect(config).toStrictEqual(configCore);
 });
 
-test('resolves `@standard-config/oxlint-react` when it’s available', async () => {
-	vi.doUnmock('@standard-config/oxlint-react');
-	vi.doMock('@standard-config/oxlint-stylistic', NO_CONFIG);
+test.each([
+	['React', [configReact]],
+	['Stylistic', [configStylistic]],
+	['React and Stylistic', [configReact, configStylistic]],
+] as const)('combines core with %s when installed', async (_, supplemental) => {
+	if (!supplemental.includes(configReact)) {
+		vi.doMock('@standard-config/oxlint-react', NO_CONFIG);
+	}
 
-	const { defineConfig } = await import('@standard-config/oxlint');
+	if (!supplemental.includes(configStylistic)) {
+		vi.doMock('@standard-config/oxlint-stylistic', NO_CONFIG);
+	}
 
-	const config = defineConfig();
+	const { default: configCore, defineConfig } =
+		await import('@standard-config/oxlint');
+	const configs = [configCore, ...supplemental];
+	const plugins = configs.flatMap((config) => config.plugins);
 
-	expect(config).toMatchSnapshot();
-});
-
-test('resolves `@standard-config/oxlint-stylistic` when it’s available', async () => {
-	vi.doMock('@standard-config/oxlint-react', NO_CONFIG);
-	vi.doUnmock('@standard-config/oxlint-stylistic');
-
-	const { defineConfig } = await import('@standard-config/oxlint');
-
-	const config = defineConfig();
-
-	expect(config).toMatchSnapshot();
-});
-
-test('resolves all available supplemental configs by default', async () => {
-	vi.doUnmock('@standard-config/oxlint-react');
-	vi.doUnmock('@standard-config/oxlint-stylistic');
-
-	const { defineConfig } = await import('@standard-config/oxlint');
-
-	const config = defineConfig();
-
-	expect(config).toMatchSnapshot();
+	expect(defineConfig()).toStrictEqual({
+		...configCore,
+		plugins: [...new Set(plugins)].toSorted(),
+		jsPlugins: supplemental.flatMap((config) => config.jsPlugins),
+		rules: Object.fromEntries(
+			configs.flatMap((config) => Object.entries(config.rules))
+		),
+		overrides: configs.flatMap((config) => config.overrides),
+	});
 });
 
 test('removes disabled rules from core and supplemental overrides', async () => {
-	vi.doUnmock('@standard-config/oxlint-react');
-	vi.doUnmock('@standard-config/oxlint-stylistic');
-
 	const { defineConfig } = await import('@standard-config/oxlint');
 	const rules = {
 		'perfectionist/sort-jsx-props': 'off',
@@ -91,9 +87,6 @@ test('removes disabled rules from core and supplemental overrides', async () => 
 });
 
 test('keeps exemptions when enabling `typescript/no-restricted-types` at the top level', async () => {
-	vi.doUnmock('@standard-config/oxlint-react');
-	vi.doUnmock('@standard-config/oxlint-stylistic');
-
 	const { defineConfig } = await import('@standard-config/oxlint');
 	const rule = 'typescript/no-restricted-types';
 	const defaultOverrides = defineConfig().overrides;
@@ -123,7 +116,6 @@ test('propagates errors from loading an installed supplemental config', async ()
 	vi.doMock('@standard-config/oxlint-react', () => {
 		throw error;
 	});
-	vi.doMock('@standard-config/oxlint-stylistic', NO_CONFIG);
 
 	const result: unknown = await import('@standard-config/oxlint').catch(
 		(caughtError: unknown) => caughtError

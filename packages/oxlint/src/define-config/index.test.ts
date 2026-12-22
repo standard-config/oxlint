@@ -1,4 +1,3 @@
-import '@standard-config/utilities/mocks/resolve-plugin';
 import type { DummyRuleMap, OxlintOverride } from 'oxlint';
 import { expect, onTestFinished, test, vi } from 'vite-plus/test';
 import defineConfig from './index.ts';
@@ -43,6 +42,14 @@ test('rejects an array of configs', () => {
 	const configs = [{ rules: { 'eslint/no-console': 'off' } }];
 
 	expect(() => defineConfig(configs as never)).toThrow(TypeError);
+});
+
+test('reports an invalid config when passed `undefined`', () => {
+	expect(() =>
+		defineConfig(undefined as never)
+	).toThrowErrorMatchingInlineSnapshot(
+		`[TypeError: [standard-config] Expected one config object per argument]`
+	);
 });
 
 test('gives later configs precedence over earlier ones', () => {
@@ -183,45 +190,27 @@ test('applies the last top-level setting for a rule to package overrides', () =>
 	expect(config).toStrictEqual(defineConfig({ rules: { [rule]: 'error' } }));
 });
 
-test('keeps one copy of each override when the caller passes a composed config', () => {
-	const rule = 'vitest/no-focused-tests';
-	const config = defineConfig();
-
-	expect(config.overrides).toContainEqual(
-		expect.objectContaining({
-			rules: expect.objectContaining({ [rule]: 'warn' }),
-		})
-	);
-
-	const disabled = defineConfig({ rules: { [rule]: 'off' } });
-	const enabled = defineConfig({ rules: { [rule]: 'error' } });
-
-	expect(defineConfig(config)).toStrictEqual(config);
-	expect(defineConfig(disabled)).toStrictEqual(disabled);
-	expect(defineConfig(enabled)).toStrictEqual(enabled);
-});
-
-test.each<[string, NonNullable<DummyRuleMap['vitest/no-focused-tests']>]>([
-	['disabled', 'off'],
-	['enabled', 'error'],
-])(
-	'keeps a composed override’s warning when the rule is %s at the top level',
-	(_, setting) => {
+test.each(['error', 'off'] as const)(
+	'keeps a reused config’s warning when a later config sets the rule to `%s`',
+	(setting) => {
 		const rule = 'vitest/no-focused-tests';
 		const composedConfig = defineConfig();
-
-		expect(composedConfig.overrides).toContainEqual(
-			expect.objectContaining({
-				rules: expect.objectContaining({ [rule]: 'warn' }),
-			})
+		const warnings = composedConfig.overrides?.filter(
+			(override) => override.rules?.[rule] === 'warn'
 		);
+
+		expect(warnings).toHaveLength(1);
 
 		const config = defineConfig(composedConfig, {
 			rules: { [rule]: setting },
 		});
 
 		expect(config.rules?.[rule]).toBe(setting);
-		expect(config.overrides).toStrictEqual(composedConfig.overrides);
+		expect(
+			config.overrides?.filter(
+				(override) => rule in (override.rules ?? {})
+			)
+		).toStrictEqual(warnings);
 	}
 );
 
@@ -234,6 +223,22 @@ test('keeps `jsPlugins: null` and removes `jsPlugins: undefined`', () => {
 	);
 	expect(defineConfig(config, { jsPlugins: undefined })).not.toHaveProperty(
 		'jsPlugins'
+	);
+});
+
+test('keeps earlier rule settings when a later config omits `rules`', () => {
+	const rule = 'vitest/no-focused-tests';
+	const ignorePatterns = ['fixtures/**'];
+	const rules = { [rule]: 'off' } as const;
+
+	expect(defineConfig().overrides).toContainEqual(
+		expect.objectContaining({
+			rules: expect.objectContaining({ [rule]: 'warn' }),
+		})
+	);
+
+	expect(defineConfig({ rules }, { ignorePatterns })).toStrictEqual(
+		defineConfig({ ignorePatterns, rules })
 	);
 });
 

@@ -1,8 +1,7 @@
 import type { StandardConfig } from '@standard-config/utilities/types';
-import type { OxlintConfig, OxlintOverride } from 'oxlint';
+import type { OxlintConfig } from 'oxlint';
 import isResolvable from '@standard-config/utilities/is-resolvable';
 import mergeConfig from '@standard-config/utilities/merge-config';
-import { isDeepStrictEqual } from 'node:util';
 import { defineConfig as oxlintDefineConfig } from 'oxlint';
 import configCore from '../config-default/index.ts';
 
@@ -41,22 +40,23 @@ export default function defineConfig(
 		mergedConfig = mergeConfig(mergedConfig, config);
 	}
 
-	let callerConfig: OxlintConfig = {};
+	let callerConfig: Pick<OxlintConfig, 'rules'> = {};
 
 	for (const config of configs) {
-		callerConfig = mergeConfig(callerConfig, config);
+		// Only the caller’s final rule settings affect package overrides.
+		// Setting `rules` to `undefined` clears earlier settings.
+		if (
+			config &&
+			Object.prototype.propertyIsEnumerable.call(config, 'rules')
+		) {
+			callerConfig = mergeConfig(callerConfig, { rules: config.rules });
+		}
 	}
 
-	if (mergedConfig.overrides) {
-		const callerRules = Object.entries(callerConfig.rules ?? {});
+	if (mergedConfig.overrides && callerConfig.rules) {
+		const callerRules = Object.entries(callerConfig.rules);
 
-		const omitReplacedRules = (
-			override: OxlintOverride
-		): OxlintOverride => {
-			if (!override.rules) {
-				return override;
-			}
-
+		mergedConfig.overrides = mergedConfig.overrides.map((override) => {
 			const rules = { ...override.rules };
 
 			for (const [rule, setting] of callerRules) {
@@ -68,20 +68,7 @@ export default function defineConfig(
 			}
 
 			return { ...override, rules };
-		};
-
-		// Compare overrides without the replaced rules so passing a package
-		// override back to `defineConfig` keeps only the caller’s copy.
-		const callerOverrides = callerConfig.overrides?.map(omitReplacedRules);
-
-		mergedConfig.overrides = mergedConfig.overrides
-			.map(omitReplacedRules)
-			.filter(
-				(override) =>
-					!callerOverrides?.some((entry) =>
-						isDeepStrictEqual(entry, override)
-					)
-			);
+		});
 	}
 
 	for (const config of configs) {

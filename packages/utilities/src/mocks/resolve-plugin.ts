@@ -1,6 +1,6 @@
 import { vi } from 'vite-plus/test';
 
-// Keep plugin specifiers unchanged in snapshots of source and built configs.
+// Keep plugin specifiers unchanged in config snapshots.
 vi.mock(import('node:url'), async (importActual) => {
 	const actual = await importActual();
 

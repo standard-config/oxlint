@@ -76,6 +76,10 @@ The configs leave `nursery` rules undefined by default. When an unconfigured rul
 
 ## Architecture
 
+### Core Package README
+
+Only the [root README](../README.md) is edited directly. After formatting, the [pre-commit hook](../.hooks/pre-commit) overwrites [`packages/oxlint/README.md`](../packages/oxlint/README.md) with the staged root README and stages the copy.
+
 ### Core Unit Test Dependencies
 
 Core declares `@standard-config/oxlint-react` and `@standard-config/oxlint-stylistic` as optional peers and intentionally leaves both out of `devDependencies`. Each supplemental package already declares core as an optional peer.

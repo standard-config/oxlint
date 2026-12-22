@@ -106,6 +106,10 @@ Only deeply equal overrides collapse into one entry, at the last occurrence. If 
 
 All three published packages intentionally include `xo` and `eslint-config-xo*` keywords to help XO users discover them on npm. These keywords don’t require a corresponding mention in the READMEs.
 
+### React Fixture
+
+Linting [the TSX fixture](../packages/tests/fixtures/profile.tsx) exercises the React configuration and the plugins it loads. The fixture also accounts for the test package’s `@types/react` dependency.
+
 ### Standalone Supplemental Configs
 
 JavaScript and TypeScript configs can use either supplemental config on its own by re-exporting its default config or passing it to Oxlint’s `extends`. When callers assemble the [named exports](#public-exports) themselves, the limitations depend on which configs they include.
@@ -123,6 +127,8 @@ The base config alone leaves the caller’s top-level `typescript/no-restricted-
 ## Compatibility
 
 ### Config File Loading
+
+Core uses top-level `await` to load supplemental packages, so CommonJS configs need dynamic `import()` to load core.
 
 Oxlint can reject a TypeScript config on a Node.js version that satisfies the package’s `engines.node` range. For example, in December 2026, Oxlint 1.97.0 on Node.js 22.17.1 loaded `oxlint.config.mjs` and rejected `oxlint.config.ts` even without these packages. The `.mjs` config is in [supported scope](../AGENTS.md#supported-scope). The `.ts` load error is outside it.
 

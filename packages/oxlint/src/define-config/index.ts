@@ -21,7 +21,6 @@ for (const config of [
 	/* oxlint-disable-next-line typescript/no-unsafe-member-access */
 	const resolvedConfig = module.default as OxlintConfig | undefined;
 
-	/* v8 ignore if -- @preserve */
 	if (typeof resolvedConfig === 'object' && resolvedConfig !== null) {
 		SUPPLEMENTAL_CONFIGS.push(resolvedConfig);
 	}

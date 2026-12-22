@@ -26,6 +26,12 @@ export type Baz = null;
 export const image = <img src="foo" key="bar" />;
 `;
 
+const VP = join(
+	dirname(createRequire(import.meta.url).resolve('vite-plus/package.json')),
+	'bin',
+	'vp'
+);
+
 function createFixture(input: string, ...files: string[]): string {
 	const cwd = mkdtempSync(join(tmpdir(), 'oxlint-'));
 
@@ -77,6 +83,35 @@ function lintJSX(config: OxlintConfig = {}) {
 			.toSorted((a, b) => a.filename.localeCompare(b.filename, 'en'))
 			.map(({ filename, severity }) => [filename, severity]);
 }
+
+test('applies the core rules through the Vite+ `lint` option', () => {
+	const cwd = createFixture('export type Foo = object;\n', 'foo.ts');
+	const config = defineConfig({ options: { typeAware: false } });
+
+	// Vite+ locates the project by its package manifest.
+	writeFileSync(join(cwd, 'package.json'), '{}');
+	writeFileSync(
+		join(cwd, 'vite.config.mjs'),
+		`export default { lint: ${JSON.stringify(config)} }`
+	);
+
+	const result = spawnSync(
+		process.execPath,
+		[VP, 'lint', '--format=json', 'foo.ts'],
+		{ cwd, encoding: 'utf8', env: {} }
+	);
+
+	expect(result.status).toBe(1);
+
+	const report = JSON.parse(result.stdout) as { diagnostics: Diagnostic[] };
+
+	expect(report.diagnostics).toContainEqual(
+		expect.objectContaining({
+			code: 'typescript(no-restricted-types)',
+			severity: 'error',
+		})
+	);
+});
 
 test('combines JSX, test, and type definition overrides when their globs overlap', () => {
 	const diagnostics = lintJSX();

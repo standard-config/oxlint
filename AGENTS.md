@@ -21,12 +21,12 @@
 
 | Area | Support |
 | --- | --- |
-| Configs | Support [JavaScript and TypeScript Oxlint configs](.agents/PROJECT.md#config-file-loading) and the `lint` option in Vite+. A JSON config can’t load these packages because its `extends` accepts only JSON files. |
+| Configs | Support [JavaScript and TypeScript Oxlint configs](.agents/PROJECT.md#config-file-loading) that load the packages with `import` or `import()`, and the `lint` option in Vite+. A JSON config can’t load these packages because its `extends` accepts only JSON files. |
 | Environment | Each row assumes the environment meets the requirements of the tools in use (Oxlint, its type-aware backend, Vite+, Node.js, and the package manager). Outcomes [attributable to any of these tools alone](#defects) fall outside supported scope. |
 | Installation | Support the default npm and pnpm layouts. `defineConfig` detects supplemental packages declared in the same `package.json` as core. [Detection across workspace packages](.agents/PROJECT.md#defineconfig) isn’t guaranteed. |
 | **Node.js compatibility** | Keep the code each published package ships, including bundled code, compatible with its `engines.node` range. A supported Node.js version must also satisfy the ranges of the installed `oxlint` peer and the plugin dependencies of any supplemental configs in use. |
 | Oxlint | Guarantee config behavior at the [Oxlint version the release was built against](.agents/PROJECT.md#oxlint-version-support). Elsewhere in the peer range, [**Oxlint compatibility**](#rule-configuration) guarantees only that Oxlint recognizes the configured rule names. |
-| Platforms | CI runs on Linux. Manual checks cover macOS. Windows is untested. |
+| Platforms | CI runs on Linux. Manual checks cover macOS. Windows is supported but untested. |
 | Rules | Statements about rule coverage and [categories](.agents/PROJECT.md#rule-categories) apply to stable rules. Oxlint’s `nursery` rules are experimental and outside these guarantees. |
 | Type-aware linting | An [installed backend](.agents/PROJECT.md#type-aware-linting) is required. |
 | TypeScript | In the [TypeScript FAQ](README.md#does-this-config-require-any-specific-typescript-configuration), “strict” means [`strictNullChecks` is on](.agents/PROJECT.md#typescript-compiler-options). |
@@ -39,7 +39,7 @@
 ## Rule Configuration
 
 - **Rule diagnostics:** Check a reported diagnostic in a minimal Oxlint config with the same rule, options, and relevant plugins.
-- **Integration tests:** Verify cross-package rule interactions and override precedence through Oxlint using representative files. Assert the relevant diagnostics and severities. When testing an exemption, include a case where the same rule reports a diagnostic.
+- **Integration tests:** Run `pnpm build` before `pnpm test` because the integration tests import the built packages. Verify cross-package rule interactions and override precedence through Oxlint using representative files. Assert the relevant diagnostics and severities. When testing an exemption, include a case where the same rule reports a diagnostic.
 - **Rule names:** Use the fully qualified `plugin/rule` name of each built-in rule from the installed Oxlint registry, with the plugin’s config spelling (for example, `eslint/no-shadow` and `jsx-a11y/alt-text`).
 - **Config constants:** Keep named constants for globs and rule settings in `@standard-config/utilities/constants`. Keep constants used only by a helper in that helper’s module.
 - **Rule coverage:** For the Oxlint version used to build the release, define every stable rule from each owned core plugin in the owning package’s base config, including disabled rules. Only `@standard-config/oxlint-stylistic` may select individual rules from another core plugin for its own ruleset. Configure each selected rule at warning or error severity.

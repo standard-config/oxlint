@@ -1,5 +1,5 @@
 import type { DummyRuleMap, OxlintOverride } from 'oxlint';
-import { expect, onTestFinished, test, vi } from 'vite-plus/test';
+import { assert, expect, onTestFinished, test, vi } from 'vite-plus/test';
 import defineConfig from './index.ts';
 
 test('includes the core config by default', () => {
@@ -21,6 +21,33 @@ test('skips supplemental configs that aren’t installed', async () => {
 	const { default: defineIsolatedConfig } = await import('./index.ts');
 
 	expect(defineIsolatedConfig()).toStrictEqual(configCore);
+});
+
+test('skips a supplemental package without a default config', async () => {
+	vi.resetModules();
+	vi.doMock('@standard-config/oxlint-react', () => ({ default: undefined }));
+	vi.doMock('@standard-config/oxlint-stylistic', () => ({ default: null }));
+	onTestFinished(() => {
+		vi.doUnmock('@standard-config/oxlint-react');
+		vi.doUnmock('@standard-config/oxlint-stylistic');
+	});
+
+	const { default: configCore } = await import('../config-default/index.ts');
+	const { default: defineIsolatedConfig } = await import('./index.ts');
+
+	expect(defineIsolatedConfig()).toStrictEqual(configCore);
+});
+
+test('isolates nested settings across calls', () => {
+	const first = defineConfig();
+	const second = defineConfig();
+	const settings = first.settings?.vitest;
+
+	assert.isDefined(settings);
+	settings.typecheck = false;
+
+	expect(second.settings?.vitest?.typecheck).toBe(true);
+	expect(defineConfig().settings?.vitest?.typecheck).toBe(true);
 });
 
 test('overrides the core config with a custom config', () => {
@@ -80,17 +107,17 @@ test('gives later configs precedence over earlier ones', () => {
 	);
 });
 
-test.each<[string, NonNullable<DummyRuleMap['vitest/consistent-each-for']>]>([
+test.each<[string, NonNullable<DummyRuleMap['eslint/no-console']>]>([
 	['`0`', 0],
 	['`allow`', 'allow'],
 	['`off`', 'off'],
-	['an array starting with `off`', ['off', { test: 'each' }]],
+	['an array starting with `off`', ['off', { allow: ['warn'] }]],
 ])('removes a rule set to %s from package overrides', (_, setting) => {
-	const rule = 'vitest/consistent-each-for';
+	const rule = 'eslint/no-console';
 
 	expect(defineConfig().overrides).toContainEqual(
 		expect.objectContaining({
-			rules: expect.objectContaining({ [rule]: expect.anything() }),
+			rules: expect.objectContaining({ [rule]: 'off' }),
 		})
 	);
 

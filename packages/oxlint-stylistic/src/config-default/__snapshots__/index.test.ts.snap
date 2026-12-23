@@ -344,7 +344,7 @@ exports[`is a valid Oxlint config 1`] = `
             "groupName": "never",
           },
           {
-            "elementNamePattern": "^react.+",
+            "elementNamePattern": "^react.+|^React[.A-Z]",
             "groupName": "react",
           },
         ],

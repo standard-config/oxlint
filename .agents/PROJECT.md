@@ -137,7 +137,7 @@ Oxlint can reject a TypeScript config on a Node.js version that satisfies the pa
 
 The release’s Git tag is its version number without a `v` prefix. At that tag, `pnpm-lock.yaml` records the [guaranteed Oxlint version](../AGENTS.md#supported-scope) in the root project’s `devDependencies` entry for `oxlint`.
 
-The [**Oxlint compatibility**](../AGENTS.md#rule-configuration) requirement accounts for enabled and disabled core rules because Oxlint must recognize every configured rule name. Its `^1.53.0` baseline for packages without core rules marks the release where `jsPlugins` support advanced from experimental to alpha.
+The [**Oxlint compatibility**](../AGENTS.md#rule-configuration) requirement accounts for enabled and disabled core rules because Oxlint must recognize every configured rule name.
 
 ### React Compiler Rule Coverage
 

@@ -111,7 +111,7 @@ const config: OxlintConfigBaseEntry = {
 					},
 					{
 						groupName: 'react',
-						elementNamePattern: '^react.+',
+						elementNamePattern: '^react.+|^React[.A-Z]',
 					},
 				],
 				groups: [

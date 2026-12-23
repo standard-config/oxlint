@@ -150,6 +150,23 @@ test('keeps test exemptions for top-level rules but honors the caller’s file o
 	]);
 });
 
+test('sorts React types before similarly named types in unions', () => {
+	const input =
+		'export type Foo = Alpha | Reaction | Reactive | React.ComponentType | react.Foo | ReactNode;\n';
+	const cwd = createFixture(input, 'foo.ts');
+	const config = join(
+		import.meta.dirname,
+		'../../oxlint-stylistic/src/index.ts'
+	);
+
+	const result = runOxlint(cwd, config, '--fix', 'foo.ts');
+
+	expect(result.status).toBe(0);
+	expect(readFileSync(join(cwd, 'foo.ts'), 'utf8')).toBe(
+		'export type Foo = React.ComponentType | react.Foo | ReactNode | Alpha | Reaction | Reactive;\n'
+	);
+});
+
 test('inserts blank lines only between adjacent module-level constants', () => {
 	const input = `
 const foo = 1;

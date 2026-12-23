@@ -6,6 +6,6 @@ set -eu
 # Lint staged files.
 vp staged
 
-# Copy the root README into the core package and stage the copy.
+# Keep the core package README in sync with the staged root README.
 git checkout-index --force --prefix=packages/oxlint/ -- README.md
 git add -- packages/oxlint/README.md

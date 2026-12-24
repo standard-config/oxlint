@@ -8,7 +8,9 @@
 		"url": "https://dom.engineering"
 	},
 	"type": "module",
-	"sideEffects": false,
+	"sideEffects": [
+		"./src/mocks/*.ts"
+	],
 	"exports": {
 		"./*": "./src/*/index.ts",
 		"./mocks/*": "./src/mocks/*.ts",

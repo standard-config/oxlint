@@ -101,6 +101,15 @@ test('keeps the last of repeated entries to preserve override precedence', () =>
 	});
 });
 
+test('keeps a negated pattern after the pattern it overrides', () => {
+	const result = mergeConfig(
+		{ ignorePatterns: ['foo/**'] },
+		{ ignorePatterns: ['!foo/bar.ts'] }
+	);
+
+	expect(result).toStrictEqual({ ignorePatterns: ['foo/**', '!foo/bar.ts'] });
+});
+
 test('keeps the last of repeated strings to preserve pattern precedence', () => {
 	const result = mergeConfig(
 		{ ignorePatterns: ['dist/**', '!dist/keep'] },
@@ -108,6 +117,15 @@ test('keeps the last of repeated strings to preserve pattern precedence', () => 
 	);
 
 	expect(result).toStrictEqual({ ignorePatterns: ['!dist/keep', 'dist/**'] });
+});
+
+test('replaces all settings for the same plugin', () => {
+	const result = mergeConfig(
+		{ settings: { vitest: { typecheck: true } } },
+		{ settings: { vitest: {} } }
+	);
+
+	expect(result).toStrictEqual({ settings: { vitest: {} } });
 });
 
 test('replaces values that aren’t objects or arrays', () => {

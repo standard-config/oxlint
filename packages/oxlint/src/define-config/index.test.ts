@@ -20,7 +20,10 @@ test('skips supplemental configs that aren’t installed', async () => {
 	const { default: configCore } = await import('../config-default/index.ts');
 	const { default: defineIsolatedConfig } = await import('./index.ts');
 
-	expect(defineIsolatedConfig()).toStrictEqual(configCore);
+	const config = defineIsolatedConfig();
+
+	expect(config).toStrictEqual(configCore);
+	expect(config.settings?.vitest).not.toBe(configCore.settings?.vitest);
 });
 
 test('skips a supplemental package without a default config', async () => {

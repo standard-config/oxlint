@@ -18,6 +18,8 @@ Before merging top-level objects such as `rules`, `settings`, and `options`, `de
 
 Two objects at the same key merge one level deep, so a later rule setting or a plugin’s entry in `settings` replaces the whole earlier entry. Two arrays concatenate, keeping the last occurrence of each deeply equal value. The combined `plugins` array is sorted. In other cases the later value replaces the earlier one.
 
+When two configs set the same top-level rule, `defineConfig(shared)` gives the shared config precedence. With `defineConfig({ extends: [shared] })`, core’s top-level rule wins. A matching file override in the shared config can still override core’s top-level rule.
+
 #### Top-Level Rules
 
 `defineConfig` matches rule names exactly as the packages spell them (`plugin/rule`, including `eslint/`). Other spellings Oxlint accepts, such as bare names or the `@typescript-eslint/` alias for `typescript/`, take effect only at the top level.
@@ -70,6 +72,7 @@ The configs leave `nursery` rules undefined by default. When an unconfigured rul
 
 - **Config composition.** [Reusing a config](#override-precedence-in-composed-configs) gives its defaults and file overrides the same precedence as caller settings. It can also restore a key removed with `undefined`.
 - **Config getters.** Caller settings must stay stable during a [`defineConfig`](#defineconfig) call. A getter that returns different values for the package overrides and the final merge can leave overrides and top-level rules in conflict.
+- **Nested configs.** Oxlint rejects `options.typeAware` and `options.reportUnusedDisableDirectives` in configs it discovers in subdirectories, even when disabled. Core sets both. Use `defineConfig({ options: undefined })` in these configs to remove them. Configs the root config loads through `extends` can set both options.
 - **Plugin paths.** [`resolvePlugin`](#resolveplugin) converts `file:` URLs to paths. Oxlint can load a URL containing `%3F` but can’t load the resulting path with a literal `?`.
 - **Standalone supplemental configs.** [Plugin declarations and file overrides](#standalone-supplemental-configs) can enable additional default warnings or replace the caller’s type restrictions.
 - **Test titles.** Stylistic can mistake part of a package subpath for a second scoped package name. For example, it excludes both names in `@foo/bar/features:@baz/qux` from the 80-character limit.

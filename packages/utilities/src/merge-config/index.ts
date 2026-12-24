@@ -22,7 +22,7 @@ export default function mergeConfig(
 		);
 	}
 
-	const result = clone(baseConfig);
+	const result = { ...baseConfig };
 
 	for (const [key, value] of Object.entries(clone(extensionConfig))) {
 		if (value === undefined) {

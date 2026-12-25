@@ -11,7 +11,7 @@ catalog:
   '@stylistic/eslint-plugin': ^6.1.0
   '@types/node': ^26.6.12
   eslint-plugin-perfectionist: ^5.14.0
-  eslint-plugin-react-you-might-not-need-an-effect: ^1.4.0
+  eslint-plugin-react-you-might-not-need-an-effect: ^1.4.1
   oxlint: ^1.99.0
   publint: ^0.3.25
   tsrs: ^7.1.0

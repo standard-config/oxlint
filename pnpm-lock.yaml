@@ -203,8 +203,8 @@ catalogs:
       specifier: ^5.14.0
       version: 5.14.0
     eslint-plugin-react-you-might-not-need-an-effect:
-      specifier: ^1.4.0
-      version: 1.4.0
+      specifier: ^1.4.1
+      version: 1.4.1
     oxlint:
       specifier: ^1.99.0
       version: 1.99.0
@@ -299,7 +299,7 @@ importers:
         version: 5.30.9(tsrs@7.1.0)(typescript@6.0.3)
       eslint-plugin-react-you-might-not-need-an-effect:
         specifier: 'catalog:'
-        version: 1.4.0
+        version: 1.4.1
     devDependencies:
       '@standard-config/tsconfig':
         specifier: 'catalog:'
@@ -406,7 +406,7 @@ importers:
         version: 5.14.0(tsrs@7.1.0)(typescript@6.0.3)
       eslint-plugin-react-you-might-not-need-an-effect:
         specifier: 'catalog:'
-        version: 1.4.0
+        version: 1.4.1
       oxlint:
         specifier: 'catalog:'
         version: 1.99.0(vite-plus@1.11.1(@types/node@26.6.12)(@vitest/coverage-v8@5.1.2)(@vitest/ui@5.1.2)(publint@0.3.25)(typescript@6.0.3)(yaml@2.9.1))
@@ -1317,8 +1317,8 @@ packages:
     peerDependencies:
       typescript: '*'
 
-  eslint-plugin-react-you-might-not-need-an-effect@1.4.0:
-    resolution: {integrity: sha512-CacSIQlQaGxZUuR8CETSPdjKTm8UZbZ//pZITtano7FeVAP/FJuWo5HBb23PQnDYdkmKItRrsmElUSV7BDt+zA==}
+  eslint-plugin-react-you-might-not-need-an-effect@1.4.1:
+    resolution: {integrity: sha512-7IkVRjKk+B/je0h2dirOynhiga2bIpvegdOzjY585QQBRdYeV9zb3rwgAo5Se0J9BUphc/xLQgQWJoSTLylXlw==}
     engines: {node: '>=14.0.0'}
 
   eslint-visitor-keys@3.4.3:
@@ -2503,7 +2503,7 @@ snapshots:
       - supports-color
       - tsrs
 
-  eslint-plugin-react-you-might-not-need-an-effect@1.4.0: {}
+  eslint-plugin-react-you-might-not-need-an-effect@1.4.1: {}
 
   eslint-visitor-keys@3.4.3: {}
 

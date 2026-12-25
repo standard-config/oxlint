@@ -20,6 +20,27 @@ test('sorts React types before similarly named types in unions', () => {
 	);
 });
 
+test('allows a blank line before a comment between function overloads', () => {
+	const input = `
+function foo(bar: string): string;
+function foo(bar: number): number;
+
+// Comment
+function foo(bar: boolean): boolean;
+function foo(bar: boolean | number | string) {
+	return bar;
+}
+`;
+	const cwd = createFixture(input, 'foo.test.ts');
+	const config = createRequire(import.meta.url).resolve(
+		'@standard-config/oxlint-stylistic'
+	);
+
+	const result = runOxlint(cwd, config, 'foo.test.ts');
+
+	expect(result.status).toBe(0);
+});
+
 test('inserts blank lines only between adjacent module-level constants', () => {
 	const input = `
 const foo = 1;

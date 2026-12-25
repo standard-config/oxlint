@@ -184,7 +184,7 @@ const config: OxlintConfigBaseEntry = {
 				prev: MODULE_CONSTANT,
 			},
 			{
-				blankLine: 'never',
+				blankLine: 'any',
 				next: ['function', 'function-overload'],
 				prev: 'function-overload',
 			},

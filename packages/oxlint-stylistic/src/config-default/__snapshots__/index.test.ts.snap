@@ -432,7 +432,7 @@ exports[`is a valid Oxlint config 1`] = `
         },
       },
       {
-        "blankLine": "never",
+        "blankLine": "any",
         "next": [
           "function",
           "function-overload",

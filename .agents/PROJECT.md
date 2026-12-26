@@ -136,6 +136,8 @@ Core uses top-level `await` to load supplemental packages, so CommonJS configs n
 
 Oxlint can reject a TypeScript config on a Node.js version that satisfies the package’s `engines.node` range. For example, in December 2026, Oxlint 1.97.0 on Node.js 22.17.1 loaded `oxlint.config.mjs` and rejected `oxlint.config.ts` even without these packages. The `.mjs` config is in [supported scope](../AGENTS.md#supported-scope). The `.ts` load error is outside it.
 
+Oxlint 1.99.0 doesn’t discover `oxlint.config.cjs`, `oxlint.config.js`, or `oxlint.config.mjs` automatically and can lint with its defaults instead. Pass the file explicitly, as in `--config oxlint.config.mjs`.
+
 ### Oxlint Version Support
 
 The release’s Git tag is its version number without a `v` prefix. At that tag, `pnpm-lock.yaml` records the [guaranteed Oxlint version](../AGENTS.md#supported-scope) in the root project’s `devDependencies` entry for `oxlint`.

@@ -29,9 +29,11 @@ test('skips supplemental configs that aren’t installed', async () => {
 test('skips a supplemental package without a default config', async () => {
 	vi.resetModules();
 	vi.doMock('@standard-config/oxlint-react', () => ({ default: undefined }));
-	vi.doMock('@standard-config/oxlint-stylistic', () => ({ default: null }));
 	onTestFinished(() => {
 		vi.doUnmock('@standard-config/oxlint-react');
+	});
+	vi.doMock('@standard-config/oxlint-stylistic', () => ({ default: null }));
+	onTestFinished(() => {
 		vi.doUnmock('@standard-config/oxlint-stylistic');
 	});
 

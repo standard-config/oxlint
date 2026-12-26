@@ -72,6 +72,7 @@ type CliOptions = {
 };
 
 type ConfigSource = {
+	configuredRules: string[];
 	declaredPlugins: string[];
 	directPlugins: string[];
 	disabledRules: string[];
@@ -391,7 +392,8 @@ const getRuleSeverities = (
 	const value = resolveExpression(setting, variables);
 
 	if (ancestors.has(value)) {
-		return [];
+		// A circular tuple has an unknown severity, even inside a spread.
+		return [value];
 	}
 
 	const seen = new Set(ancestors).add(value);
@@ -481,7 +483,8 @@ const classifySeverity = (
 	return numeric === 1 || numeric === 2 ? 'enabled' : 'unknown';
 };
 
-type ObjectProperties = Map<string, Set<TypeScript.Expression>>;
+// `undefined` marks a branch where the property is absent.
+type ObjectProperties = Map<string, Set<TypeScript.Expression | undefined>>;
 
 // Apply spreads and property assignments in source order. When a condition is
 // unknown, keep the possible values from both branches.
@@ -504,8 +507,12 @@ const collectObjectProperties = (
 		collectObjectProperties(value.whenTrue, variables, whenTrue, seen);
 		collectObjectProperties(value.whenFalse, variables, entries, seen);
 
-		for (const [name, values] of whenTrue) {
-			entries.set(name, values.union(entries.get(name) ?? new Set()));
+		const names = new Set([...whenTrue.keys(), ...entries.keys()]);
+
+		for (const name of names) {
+			const left = whenTrue.get(name) ?? new Set([undefined]);
+			const right = entries.get(name) ?? new Set([undefined]);
+			entries.set(name, left.union(right));
 		}
 		return;
 	}
@@ -558,31 +565,35 @@ const collectObjectProperties = (
 	}
 };
 
-// Read the possible severity of each rule under its declared name.
+// Keep all possible severities for diagnostics. A rule counts toward coverage
+// only if every branch sets a known severity.
 const getRuleSettings = (
-	expression: TypeScript.Expression,
+	expression: TypeScript.Expression | undefined,
 	variables: ReadonlyMap<string, TypeScript.Expression>
-): Map<string, RuleSeverity> => {
+): Map<string, Set<RuleSeverity | undefined>> => {
 	const raw: ObjectProperties = new Map();
-	collectObjectProperties(expression, variables, raw);
-	const settings = new Map<string, RuleSeverity>();
+
+	if (expression) {
+		collectObjectProperties(expression, variables, raw);
+	}
+
+	const settings = new Map<string, Set<RuleSeverity | undefined>>();
 
 	for (const [name, values] of raw) {
-		const severities = [...values].flatMap((value) =>
-			getRuleSeverities(value, variables).map(classifySeverity)
-		);
-		let severity: RuleSeverity = 'unknown';
+		const severities = new Set<RuleSeverity | undefined>();
 
-		if (severities.includes('disabled')) {
-			severity = 'disabled';
-		} else if (
-			severities.length > 0 &&
-			severities.every((entry) => entry === 'enabled')
-		) {
-			severity = 'enabled';
+		for (const value of values) {
+			if (!value) {
+				severities.add(undefined);
+				continue;
+			}
+
+			for (const severity of getRuleSeverities(value, variables)) {
+				severities.add(classifySeverity(severity));
+			}
 		}
 
-		settings.set(name, severity);
+		settings.set(name, severities);
 	}
 	return settings;
 };
@@ -676,26 +687,40 @@ export const parseConfigSource = (
 	const directPlugins = new Set<string>();
 
 	for (const plugins of properties.get('plugins') ?? []) {
-		collectPlugins(plugins, variables, declaredPlugins, directPlugins);
+		if (plugins) {
+			collectPlugins(plugins, variables, declaredPlugins, directPlugins);
+		}
 	}
 
 	const disabledRules = new Set<string>();
 	const rules = new Set<string>();
 	const unresolvedSeverities = new Set<string>();
 
+	let configuredRules: Set<string> | undefined;
+
 	for (const ruleMap of properties.get('rules') ?? []) {
-		for (const [name, severity] of getRuleSettings(ruleMap, variables)) {
+		const configured = new Set<string>();
+
+		for (const [name, severities] of getRuleSettings(ruleMap, variables)) {
 			rules.add(name);
 
-			if (severity === 'disabled') {
+			if (severities.has('disabled')) {
 				disabledRules.add(name);
-			} else if (severity === 'unknown') {
+			} else if (severities.has('unknown')) {
 				unresolvedSeverities.add(name);
 			}
+
+			if (!severities.has(undefined) && !severities.has('unknown')) {
+				configured.add(name);
+			}
 		}
+
+		configuredRules =
+			configuredRules?.intersection(configured) ?? configured;
 	}
 
 	return {
+		configuredRules: [...(configuredRules ?? [])].toSorted(),
 		declaredPlugins: [...declaredPlugins].toSorted(),
 		directPlugins: [...directPlugins].toSorted(),
 		disabledRules: [...disabledRules].toSorted(),
@@ -1235,7 +1260,7 @@ export const buildInventory = ({
 		);
 		const missingStableRules = ownedStableRules
 			.map((rule) => `${rule.source}/${rule.name}`)
-			.filter((rule) => !baseConfig.rules.includes(rule))
+			.filter((rule) => !baseConfig.configuredRules.includes(rule))
 			.toSorted();
 		const missingBaseRulesForOverrides: RuleLocation[] = [];
 		const unsupportedConfiguredRules: RuleLocation[] = [];
@@ -1312,7 +1337,7 @@ export const buildInventory = ({
 				if (
 					configPath !== baseConfigPath &&
 					ownedPluginSet.has(source) &&
-					!baseConfig.rules.includes(rule)
+					!baseConfig.configuredRules.includes(rule)
 				) {
 					missingBaseRulesForOverrides.push({
 						configPath: relativeConfigPath,
@@ -1520,7 +1545,7 @@ const formatInventory = (report: InventoryReport): string => {
 			output
 		);
 		formatIssueList(
-			'Noncanonical or unsupported core rules',
+			'Non-canonical or unsupported core rules',
 			packageInventory.unsupportedConfiguredRules.map(
 				(issue) => `${issue.rule} (${issue.configPath})`
 			),

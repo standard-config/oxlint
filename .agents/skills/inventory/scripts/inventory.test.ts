@@ -441,6 +441,7 @@ void describe('inventory', { concurrency: true }, () => {
 	`);
 
 		assert.deepEqual(config, {
+			configuredRules: ['react/button-has-type'],
 			declaredPlugins: ['react', 'typescript'],
 			directPlugins: ['react'],
 			disabledRules: ['typescript/no-restricted-types'],
@@ -504,6 +505,7 @@ void describe('inventory', { concurrency: true }, () => {
 		`);
 
 		assert.deepEqual(config, {
+			configuredRules: ['typescript/b'],
 			declaredPlugins: ['typescript'],
 			directPlugins: ['typescript'],
 			disabledRules: [],
@@ -542,6 +544,20 @@ void describe('inventory', { concurrency: true }, () => {
 		`);
 
 		assert.deepEqual(config.disabledRules, ['eslint/a', 'eslint/b']);
+	});
+
+	void test('reports circular rule tuples as unresolved', () => {
+		const config = parseConfigSource(`
+			const direct = [direct];
+			const spread = [...spread];
+			export default { rules: {
+				'eslint/a': direct,
+				'eslint/b': spread,
+			} };
+		`);
+
+		assert.deepEqual(config.unresolvedSeverities, ['eslint/a', 'eslint/b']);
+		assert.deepEqual(config.configuredRules, []);
 	});
 
 	void test('reports an unresolved plugins array', () => {
@@ -588,6 +604,67 @@ void describe('inventory', { concurrency: true }, () => {
 					'Cannot read `getRules()` as a local object literal for the static inventory.',
 			}
 		);
+	});
+
+	void test('requires a base setting on every branch for coverage and override parity', (t) => {
+		const root = createTemporaryDirectory(t, 'audit-rule-settings-');
+		const base = 'packages/example/src/config-base/index.ts';
+		const override = 'packages/example/src/config-tests/index.ts';
+		const rule = 'eslint/no-broken';
+
+		writePackageFixture(root, 'example', ['config-tests']);
+		writeFileSync(
+			join(root, override),
+			"export default { rules: { 'eslint/no-broken': 'warn' } };"
+		);
+
+		for (const properties of [
+			"rules: { 'eslint/no-broken': undefined }",
+			"rules: { 'eslint/no-broken': selected ? 'off' : undefined }",
+			"rules: { ...(selected ? { 'eslint/no-broken': 'error' } : {}) }",
+			"rules: selected ? {} : { 'eslint/no-broken': 'off' }",
+			"...(selected ? { rules: { 'eslint/no-broken': 'warn' } } : {})",
+		]) {
+			writeFileSync(
+				join(root, base),
+				`export default { plugins: ['eslint'], ${properties} };`
+			);
+			const report = buildInventory({
+				registry: DISCOVERY_REGISTRY,
+				repositoryRoot: root,
+				version: '1.0.0',
+			});
+			const [entry] = report.packages;
+
+			assert.ok(entry);
+			assert.equal(report.hasErrors, true, properties);
+			assert.equal(entry.configuredStableRuleCount, 0, properties);
+			assert.deepEqual(entry.missingStableRules, [rule], properties);
+			assert.deepEqual(
+				entry.missingBaseRulesForOverrides,
+				[{ configPath: override, rule }],
+				properties
+			);
+		}
+	});
+
+	void test('counts rules with a known severity after all spreads and assignments', () => {
+		const config = parseConfigSource(`
+			const missing = undefined;
+			export default { rules: {
+				'eslint/a': 'off',
+				'eslint/b': missing,
+				'eslint/c': selected ? 'error' : 'off',
+				...(selected ? { 'eslint/a': 'warn', 'eslint/d': missing } : {}),
+				'eslint/d': 'off',
+			} };
+		`);
+
+		assert.deepEqual(config.configuredRules, [
+			'eslint/a',
+			'eslint/c',
+			'eslint/d',
+		]);
 	});
 
 	void test('reports bare and aliased IDs without crediting them toward coverage', (t) => {

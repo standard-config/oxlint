@@ -1,5 +1,5 @@
 import type { OxlintConfig } from 'oxlint';
-import type { StandardConfig } from '../types/index.d.ts';
+import type { StandardConfig } from '../types/index.ts';
 import { isDeepStrictEqual } from 'node:util';
 import clone from '../clone/index.ts';
 

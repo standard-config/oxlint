@@ -1,7 +1,7 @@
 import type {
 	OxlintConfigGlobSet,
 	OxlintRuleSettings,
-} from '../types/index.d.ts';
+} from '../types/index.ts';
 
 export const GLOB_SET_CONFIG_FILES: OxlintConfigGlobSet = [
 	'**/*.config.{js,ts,cjs,cts,mjs,mts}',

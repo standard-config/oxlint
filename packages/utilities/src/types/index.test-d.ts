@@ -5,7 +5,7 @@ import type {
 	OxlintConfigGlobSet,
 	OxlintConfigOverrideEntry,
 	OxlintRuleSettings,
-} from './index.d.ts';
+} from './index.ts';
 import { expectTypeOf, test } from 'vite-plus/test';
 
 test('exposes valid types', () => {

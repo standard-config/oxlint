@@ -13,8 +13,7 @@
 	],
 	"exports": {
 		"./*": "./src/*/index.ts",
-		"./mocks/*": "./src/mocks/*.ts",
-		"./types": "./src/types/index.d.ts"
+		"./mocks/*": "./src/mocks/*.ts"
 	},
 	"devDependencies": {
 		"@eslint-react/eslint-plugin": "catalog:",

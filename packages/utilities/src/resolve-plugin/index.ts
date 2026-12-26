@@ -1,4 +1,4 @@
-import type { OxlintConfigPluginEntry } from '../types/index.d.ts';
+import type { OxlintConfigPluginEntry } from '../types/index.ts';
 import { isAbsolute } from 'node:path';
 import { fileURLToPath } from 'node:url';
 

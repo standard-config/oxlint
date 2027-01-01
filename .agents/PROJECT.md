@@ -94,6 +94,8 @@ Core’s unit tests rely on the [workspace root](../package.json) to provide the
 
 Declaring a supplemental plugin makes individual rules available without transferring responsibility for its inventory. The rule inventory derives ownership from the [**Plugin declarations**](../AGENTS.md#rule-configuration) convention.
 
+Stylistic owns `jsdoc` so it can disable Oxlint defaults such as `jsdoc/require-yields` even without core. JSDoc blocks, `@param`, and `@returns` are optional. Stylistic applies the same checks for missing descriptions in JavaScript and TypeScript.
+
 The [**React override**](../AGENTS.md#rule-configuration) depends on whether React can resolve `@standard-config/oxlint` from its own installation at import time. If it can’t, React neither adds the `typescript` plugin nor sets any `typescript/` rules.
 
 If core resolves, `configReactBase` declares the `typescript` plugin. `configReactJSXFiles` sets `typescript/no-restricted-types` to core’s restrictions on `[]` and `object` while allowing `null`. `configReactTestFiles` turns the rule off. React’s default config applies the test file override after the JSX override, so the exemption covers all [test files](#file-classification), including those without JSX.

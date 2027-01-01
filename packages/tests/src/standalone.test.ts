@@ -13,6 +13,17 @@ export default <img src="foo" />;
 	{
 		name: 'oxlint-stylistic',
 		input: `
+/** @param {string} value */
+export function echo(value) {
+	return value;
+}
+`,
+		filename: 'foo.js',
+		code: 'jsdoc(require-param-description)',
+	},
+	{
+		name: 'oxlint-stylistic',
+		input: `
 export { alpha } from './alpha';
 export type { Beta } from './beta';
 `,

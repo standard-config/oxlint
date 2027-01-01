@@ -21,3 +21,15 @@ test('is a valid Oxlint config', () => {
 
 	expect(config).toMatchSnapshot();
 });
+
+test('sets every enabled rule to `error` in the base config and overrides', () => {
+	for (const { rules } of [config, ...config.overrides]) {
+		const unexpected = Object.entries(rules ?? {}).filter(([, setting]) => {
+			const severity = Array.isArray(setting) ? setting[0] : setting;
+
+			return severity !== 'error' && severity !== 'off';
+		});
+
+		expect(unexpected).toStrictEqual([]);
+	}
+});

@@ -34,7 +34,7 @@
 
 ## Overview
 
-Supplemental config for [**@standard-config/oxlint**](https://github.com/standard-config/oxlint), with stylistic rules from [ESLint Stylistic](https://eslint.style) and [Perfectionist](https://perfectionist.dev).
+Supplemental config for [**@standard-config/oxlint**](https://github.com/standard-config/oxlint), with rules from Oxlint’s built-in `jsdoc` plugin, [ESLint Stylistic](https://eslint.style), and [Perfectionist](https://perfectionist.dev).
 
 ## Install
 

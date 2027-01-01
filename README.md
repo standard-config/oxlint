@@ -117,7 +117,7 @@ While **@standard-config/oxlint** relies only on Oxlint’s core rules, the supp
         </tr>
         <tr>
             <th align="left">🟦 <a href="https://github.com/standard-config/oxlint/tree/main/packages/oxlint-stylistic">@standard&#8209;config/oxlint&#8209;stylistic</a></th>
-            <td>—</td>
+            <td><code>jsdoc</code></td>
             <td>
                 <a href="https://eslint.style"><code>stylistic</code></a>
                 <br />

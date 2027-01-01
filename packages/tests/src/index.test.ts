@@ -84,6 +84,63 @@ test('applies the core rules through the Vite+ `lint` option', () => {
 	);
 });
 
+test('allows directives and flags unknown JSDoc tags in source, tests, and configs', () => {
+	const files = ['foo.config.ts', 'foo.js', 'foo.test.ts'];
+
+	// Vitest scans the test source for directives, even inside strings.
+	const environment = '@vitest-environment';
+	const moduleTag = '@module-tag';
+	const input = `/**
+ * ${environment} jsdom
+ * ${moduleTag} utilities
+ */
+
+/**
+ * Yields a sequence of values.
+ *
+ * @category Utilities
+ * @remarks The sequence is finite.
+ * @param {number} [count=1] - Number of values.
+ * @retuns A sequence of values.
+ */
+function* values(count = 1) {
+	for (let index = 0; index < count; index++) {
+		yield index;
+	}
+}
+
+export const sequence = values();
+`;
+	const cwd = createFixture(input, ...files);
+	const config = defineConfig({ options: { typeAware: false } });
+	writeFileSync(
+		join(cwd, 'oxlint.config.mjs'),
+		`export default ${JSON.stringify(config)}`
+	);
+
+	const result = runOxlint(cwd, 'oxlint.config.mjs', ...files);
+
+	expect(result.status).toBe(1);
+	expect(result.stderr).toBe('');
+
+	const report = JSON.parse(result.stdout) as { diagnostics: Diagnostic[] };
+
+	expect(
+		report.diagnostics.toSorted((a, b) =>
+			a.filename.localeCompare(b.filename, 'en')
+		)
+	).toStrictEqual(
+		files.map((filename) =>
+			expect.objectContaining({
+				code: 'jsdoc(check-tag-names)',
+				filename,
+				help: expect.stringContaining('@retuns'),
+				severity: 'error',
+			})
+		)
+	);
+});
+
 test('combines JSX, test, and type definition overrides when their globs overlap', () => {
 	const diagnostics = lintJSX();
 

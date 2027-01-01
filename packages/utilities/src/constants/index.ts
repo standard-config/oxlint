@@ -20,7 +20,7 @@ export const GLOB_SET_TYPE_DEFINITIONS: OxlintConfigGlobSet = [
 	'**/*.test-d.{ts,tsx,cts,mts}',
 ];
 
-export const MOCK_IMPORT_PATTERN = '^.*/_*(mocks)_*/.*$';
+export const MOCK_IMPORT_PATTERN = '^.*/_*mocks_*/.*$';
 
 export const MODULE_CONSTANT = {
 	selector:

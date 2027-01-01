@@ -41,12 +41,12 @@ exports[`is a valid Oxlint config 1`] = `
       {
         "customGroups": [
           {
-            "elementNamePattern": "^.*/_*(mocks)_*/.*$",
+            "elementNamePattern": "^.*/_*mocks_*/.*$",
             "groupName": "mock-side-effect",
             "selector": "side-effect",
           },
           {
-            "elementNamePattern": "^.*/_*(mocks)_*/.*$",
+            "elementNamePattern": "^.*/_*mocks_*/.*$",
             "groupName": "mock",
             "selector": "import",
           },

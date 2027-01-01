@@ -5,17 +5,18 @@ import {
 } from '@standard-config/utilities/constants';
 import resolvePlugin from '@standard-config/utilities/resolve-plugin';
 
+const SUPPLEMENTAL_PLUGINS = [
+	'import',
+	'typescript',
+	'unicorn',
+	'vitest',
+] as const;
+
 /**
  * This config applies stylistic rules without file-specific overrides.
  */
 const config: OxlintConfigBaseEntry = {
-	plugins: [
-		/* prettier-ignore */
-		'import',
-		'typescript',
-		'unicorn',
-		'vitest',
-	],
+	plugins: [...SUPPLEMENTAL_PLUGINS],
 	jsPlugins: [
 		resolvePlugin('perfectionist', 'eslint-plugin-perfectionist'),
 		resolvePlugin('stylistic', '@stylistic/eslint-plugin'),

@@ -65,7 +65,7 @@ For stable-rule coverage and base/override parity, a base rule counts only when 
 - `Stable-rule inventory` reports supported non-`nursery` rules absent from an owning package’s base config.
 - `Base/override parity` reports owned core rules used by an override but absent from that package’s base config.
 - `Borrowed rules with undeclared plugins` reports permitted rules whose plugin is absent from the package’s base config. The detector counts plugins from either branch of a conditional spread. Check that the plugin and its rules apply under the same conditions.
-- `Disabled borrowed rules` reports explicit disabled severities (`off`, `allow`, or `0`, including the first element in a rule options array) on individual built-in rules selected by `@standard-config/oxlint-stylistic`. See [**Rule coverage**](../../../../AGENTS.md#rule-configuration).
+- `Disabled borrowed rules` reports explicit disabled severities (`off`, `allow`, or `0`, including the first element in a rule options array) on built-in rules borrowed by `@standard-config/oxlint-stylistic`. See [**Rule coverage**](../../../../AGENTS.md#rule-configuration).
 - `Unexpected borrowed rules` reports built-in rules configured by a package that does not own their plugin, except where [**Rule coverage** or **React override**](../../../../AGENTS.md#rule-configuration) permits their use.
 - `Non-canonical or unsupported core rules` reports bare names, built-in aliases, and rules absent from their specified built-in plugin. Each finding preserves the name from the config. See [**Rule names**](../../../../AGENTS.md#rule-configuration).
 - `Unrecognized owned core plugins` can indicate an Oxlint source rename, a missing identifier normalization, or a removed plugin.

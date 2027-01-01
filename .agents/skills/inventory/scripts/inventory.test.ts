@@ -746,7 +746,7 @@ void describe('inventory', { concurrency: true }, () => {
 	void test('reports borrowed rules missing their plugin in the base config', (t) => {
 		const root = createStylisticFixture(
 			t,
-			"export default { plugins: ['vitest'], rules: { 'eslint/no-broken': 'error' } };",
+			"export default { plugins: [...['vitest']], rules: { 'eslint/no-broken': 'error' } };",
 			"export default { rules: { 'eslint/no-broken': 'warn' } };"
 		);
 		const report = buildInventory({
@@ -772,11 +772,48 @@ void describe('inventory', { concurrency: true }, () => {
 		);
 	});
 
+	void test('reports missing stable rules from plugins Stylistic declares directly', (t) => {
+		const root = createStylisticFixture(
+			t,
+			"export default { plugins: ['jsdoc', ...['eslint']], rules: { 'jsdoc/require-param': 'off' } };",
+			"export default { rules: { 'eslint/no-broken': 'error' } };"
+		);
+		const report = buildInventory({
+			registry: {
+				categoryCounts: { Correctness: 3 },
+				rules: [
+					...DISCOVERY_REGISTRY.rules,
+					{
+						category: 'Correctness',
+						name: 'require-param',
+						source: 'jsdoc',
+					},
+					{
+						category: 'Correctness',
+						name: 'require-returns',
+						source: 'jsdoc',
+					},
+				],
+				totalRuleCount: 3,
+			},
+			repositoryRoot: root,
+			version: '1.0.0',
+		});
+
+		assert.equal(report.hasErrors, true);
+		assert.deepEqual(report.packages[0]?.ownedPlugins, ['jsdoc']);
+		assert.deepEqual(report.packages[0]?.missingStableRules, [
+			'jsdoc/require-returns',
+		]);
+		assert.deepEqual(report.packages[0]?.disabledBorrowedRules, []);
+		assert.deepEqual(report.packages[0]?.missingBaseRulesForOverrides, []);
+	});
+
 	void test('reports borrowed rules disabled in the default export', (t) => {
 		const root = createStylisticFixture(
 			t,
 			`const config = {
-				plugins: ['eslint'],
+				plugins: [...['eslint']],
 				rules: { 'eslint/no-broken': 'error' },
 			};
 			export default { ...config, rules: { 'eslint/no-broken': 'off' } };`,
@@ -799,7 +836,7 @@ void describe('inventory', { concurrency: true }, () => {
 		const root = createStylisticFixture(
 			t,
 			`export default {
-				plugins: ['eslint'],
+				plugins: [...['eslint']],
 				rules: { 'eslint/no-broken': 'allow', 'stylistic/custom': 'off' },
 			};`,
 			"export default { rules: { 'eslint/no-broken': [0] } };"
@@ -823,7 +860,7 @@ void describe('inventory', { concurrency: true }, () => {
 	void test('doesn’t treat `off` in borrowed rule options as disabling the rule', (t) => {
 		const root = createStylisticFixture(
 			t,
-			"export default { plugins: ['eslint'] };",
+			"export default { plugins: [...['eslint']] };",
 			"export default { rules: { 'eslint/no-broken': ['warn', { option: 'off' }] } };"
 		);
 
@@ -839,7 +876,7 @@ void describe('inventory', { concurrency: true }, () => {
 	void test('ignores disabled rules from scoped JS plugins in stylistic configs', (t) => {
 		const root = createStylisticFixture(
 			t,
-			"export default { plugins: ['eslint'], rules: { '@typescript-eslint/custom/plugin-rule': 'off' } };",
+			"export default { plugins: [...['eslint']], rules: { '@typescript-eslint/custom/plugin-rule': 'off' } };",
 			'export default { rules: {} };'
 		);
 
@@ -866,7 +903,7 @@ void describe('inventory', { concurrency: true }, () => {
 	void test('rejects a borrowed rule whose severity can’t be determined', (t) => {
 		const root = createStylisticFixture(
 			t,
-			"export default { plugins: ['eslint'] };",
+			"export default { plugins: [...['eslint']] };",
 			"let severity = 'off'; export default { rules: { 'eslint/no-broken': severity } };"
 		);
 
@@ -1045,18 +1082,17 @@ void describe('inventory', { concurrency: true }, () => {
 			fetchReleaseNotes('1.85.0', async () =>
 				Promise.resolve(Response.json(null))
 			),
-			{ message: 'The release note response was not a JSON object.' }
+			{ message: 'Expected a JSON object from the GitHub API' }
 		);
 	});
 
-	void test('rejects release metadata without a Markdown body', async () => {
+	void test('rejects release metadata without a `body` field', async () => {
 		await assert.rejects(
 			fetchReleaseNotes('1.85.0', async () =>
 				Promise.resolve(Response.json({}))
 			),
 			{
-				message:
-					'The release note response must contain a Markdown body or null.',
+				message: 'Expected the release `body` to be a string or `null`',
 			}
 		);
 	});
@@ -1070,15 +1106,73 @@ void describe('inventory', { concurrency: true }, () => {
 		);
 	});
 
-	void test('reports release API HTTP failures', async () => {
+	void test('includes the HTTP status text when GitHub provides it', async () => {
 		await assert.rejects(
 			fetchReleaseNotes('1.85.0', async () =>
 				Promise.resolve(
 					new Response(null, { status: 403, statusText: 'Forbidden' })
 				)
 			),
-			{ message: 'Release note request failed with 403 Forbidden.' }
+			{ message: 'GitHub returned HTTP 403 Forbidden' }
 		);
+	});
+
+	for (const { remaining, status } of [
+		{ remaining: '2', status: 403 },
+		{ remaining: '0', status: 404 },
+	]) {
+		void test(`reports HTTP ${String(status)} without a rate limit warning when ${remaining} requests remain`, async () => {
+			const response = new Response(null, {
+				headers: { 'x-ratelimit-remaining': remaining },
+				status,
+			});
+
+			await assert.rejects(
+				fetchReleaseNotes('1.85.0', async () =>
+					Promise.resolve(response)
+				),
+				{
+					message: `GitHub returned HTTP ${String(status)}`,
+				}
+			);
+		});
+	}
+
+	void test('reports when the GitHub API rate limit resets after HTTP 429', async () => {
+		const response = new Response(null, {
+			headers: {
+				'x-ratelimit-remaining': '0',
+				'x-ratelimit-reset': '1798817458',
+			},
+			status: 429,
+		});
+
+		await assert.rejects(
+			fetchReleaseNotes('1.85.0', async () => Promise.resolve(response)),
+			{
+				message:
+					'GitHub API rate limit exceeded (HTTP 429). The limit resets on Fri, 01 Jan 2027 15:30:58 GMT',
+			}
+		);
+	});
+
+	void test('reports rate limit errors even when the reset time is missing or invalid', async () => {
+		for (const reset of [undefined, '1.5', '99999999999999']) {
+			const headers = new Headers({ 'x-ratelimit-remaining': '0' });
+
+			if (reset !== undefined) {
+				headers.set('x-ratelimit-reset', reset);
+			}
+
+			const response = new Response(null, { headers, status: 403 });
+
+			await assert.rejects(
+				fetchReleaseNotes('1.85.0', async () =>
+					Promise.resolve(response)
+				),
+				{ message: 'GitHub API rate limit exceeded (HTTP 403)' }
+			);
+		}
 	});
 
 	void test('preserves release request network failures', async () => {
@@ -1105,7 +1199,15 @@ void describe('inventory', { concurrency: true }, () => {
 		{
 			expectedFields: {
 				releaseNotesError:
-					'Release note request failed with 403 Forbidden.',
+					'GitHub API rate limit exceeded (HTTP 403). The limit resets on Fri, 01 Jan 2027 15:30:58 GMT',
+			},
+			preload:
+				"globalThis.fetch = () => Promise.resolve(new Response(null, { headers: { 'x-ratelimit-remaining': '0', 'x-ratelimit-reset': '1798817458' }, status: 403 }));",
+			title: 'includes the GitHub rate limit reset time in the JSON report after HTTP 403',
+		},
+		{
+			expectedFields: {
+				releaseNotesError: 'GitHub returned HTTP 403 Forbidden',
 			},
 			preload:
 				"globalThis.fetch = () => Promise.resolve(new Response(null, { status: 403, statusText: 'Forbidden' }));",

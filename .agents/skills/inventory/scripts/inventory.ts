@@ -1253,7 +1253,7 @@ export const buildInventory = ({
 		const baseConfig = readConfigSource(repositoryRoot, baseConfigPath);
 		const packageName = readPackageName(packageJsonPath);
 		const isStylistic = packageName === '@standard-config/oxlint-stylistic';
-		const ownedPlugins = isStylistic ? [] : baseConfig.directPlugins;
+		const ownedPlugins = baseConfig.directPlugins;
 		const ownedPluginSet = new Set(ownedPlugins);
 		const ownedStableRules = stableRules.filter((rule) =>
 			ownedPluginSet.has(rule.source)
@@ -1413,21 +1413,38 @@ export const fetchReleaseNotes = async (
 	});
 
 	if (!response.ok) {
-		throw new Error(
-			`Release note request failed with ${String(response.status)} ${response.statusText}.`
-		);
+		const { headers, status, statusText } = response;
+
+		if (
+			(status === 403 || status === 429) &&
+			headers.get('x-ratelimit-remaining') === '0'
+		) {
+			const message = `GitHub API rate limit exceeded (HTTP ${String(status)})`;
+			const reset = headers.get('x-ratelimit-reset') ?? '';
+			const resetAt = new Date(Number(reset) * 1000);
+
+			if (/^\d+$/u.test(reset) && !Number.isNaN(resetAt.getTime())) {
+				throw new Error(
+					`${message}. The limit resets on ${resetAt.toUTCString()}`
+				);
+			}
+
+			throw new Error(message);
+		}
+
+		const httpStatus = `${String(status)} ${statusText}`.trimEnd();
+
+		throw new Error(`GitHub returned HTTP ${httpStatus}`);
 	}
 
 	const responseBody: unknown = await response.json();
 
 	if (!isRecord(responseBody)) {
-		throw new Error('The release note response was not a JSON object.');
+		throw new Error('Expected a JSON object from the GitHub API');
 	}
 
 	if (responseBody.body !== null && typeof responseBody.body !== 'string') {
-		throw new Error(
-			'The release note response must contain a Markdown body or null.'
-		);
+		throw new Error('Expected the release `body` to be a string or `null`');
 	}
 
 	return {
@@ -1640,7 +1657,7 @@ const main = async (): Promise<void> => {
 			);
 		} else if (releaseNotesError) {
 			process.stderr.write(
-				`\nRelease notes could not be fetched. Continuing with the installed registry: ${releaseNotesError}\n`
+				`\nFailed to fetch release notes:\n\n${releaseNotesError}\n\nThe report uses the installed Oxlint rule registry\n`
 			);
 		}
 	}

@@ -14,7 +14,6 @@ const config: OxlintConfigOverrideEntry = {
 		'react-effect/no-reset-all-state-on-prop-change': 'error',
 		'react-x/dom-no-flush-sync': 'error',
 		'react-x/dom-no-use-form-state': 'error',
-		'react-x/jsx-no-key-after-spread': 'error',
 		'react-x/jsx-no-leaked-dollar': 'error',
 		'react-x/jsx-no-leaked-semicolon': 'error',
 		'react-x/naming-convention-context-name': 'error',

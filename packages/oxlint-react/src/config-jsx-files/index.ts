@@ -33,6 +33,14 @@ const config: OxlintConfigOverrideEntry = {
 		'react-x/web-api-no-leaked-interval': 'error',
 		'react-x/web-api-no-leaked-resize-observer': 'error',
 		'react-x/web-api-no-leaked-timeout': 'error',
+		'react/jsx-key': [
+			'error',
+			{
+				checkFragmentShorthand: true,
+				checkKeyMustBeforeSpread: true,
+				warnOnDuplicates: false,
+			},
+		],
 
 		...(includesCoreConfig()
 			? {

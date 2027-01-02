@@ -17,7 +17,9 @@ const TEST_TSX = `
 export type Foo = object;
 export type Bar = {};
 export type Baz = null;
+const props = { title: 'foo' };
 export const image = <img src="foo" key="bar" />;
+export const item = <div {...props} key="foo" />;
 `;
 
 const VP = join(
@@ -40,6 +42,7 @@ function lintJSX(config: OxlintConfig = {}) {
 	const result = runOxlint(cwd, 'oxlint.config.mjs', ...files);
 
 	expect(result.status).toBe(1);
+	expect(result.stderr).toBe('');
 
 	const report = JSON.parse(result.stdout) as {
 		diagnostics: Diagnostic[];
@@ -155,6 +158,11 @@ test('combines JSX, test, and type definition overrides when their globs overlap
 		['foo.tsx', 'error'],
 	]);
 	expect(diagnostics('perfectionist(sort-jsx-props)')).toStrictEqual([
+		['foo.test-d.tsx', 'error'],
+		['foo.test.tsx', 'error'],
+		['foo.tsx', 'error'],
+	]);
+	expect(diagnostics('react(jsx-key)')).toStrictEqual([
 		['foo.test-d.tsx', 'error'],
 		['foo.test.tsx', 'error'],
 		['foo.tsx', 'error'],
